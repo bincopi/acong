@@ -1,0 +1,206 @@
+package com.simplebook.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.simplebook.ui.theme.AppTheme
+
+@Composable
+fun SettingsScreen(
+    initialDepositText: String,
+    budgetText: String,
+    onEditInitialDeposit: () -> Unit,
+    onEditBudget: () -> Unit,
+    onManageCategories: () -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text(
+                text = "设置",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+            SettingsCard {
+                SettingRow(
+                    title = "初始存款",
+                    subtitle = "¥ $initialDepositText",
+                    hint = "修改",
+                    onClick = onEditInitialDeposit
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
+                    title = "月度预算",
+                    subtitle = if (budgetText == "未设置") "未设置，点击添加" else "¥ $budgetText",
+                    hint = if (budgetText == "未设置") "设置" else "修改",
+                    onClick = onEditBudget
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
+                    title = "分类管理",
+                    subtitle = "添加或删除支出分类",
+                    hint = "管理",
+                    onClick = onManageCategories
+                )
+            }
+        }
+
+        item {
+            Text(
+                text = "数据",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        item {
+            SettingsCard {
+                SettingRow(
+                    title = "导出备份",
+                    subtitle = "保存为 JSON 文件",
+                    hint = "导出",
+                    onClick = onBackup
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
+                    title = "恢复备份",
+                    subtitle = "从 JSON 文件恢复",
+                    hint = "恢复",
+                    onClick = onRestore
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
+                    title = "坚果云同步",
+                    subtitle = "接口预留，后续版本启用",
+                    hint = "未启用"
+                )
+            }
+        }
+
+        item {
+            Text(
+                text = "其他",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        item {
+            SettingsCard {
+                SettingRow(
+                    title = "关于",
+                    subtitle = "ScallionBook v0.3.1 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
+                    hint = ""
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun ColumnScope.SettingRow(
+    title: String,
+    subtitle: String,
+    hint: String,
+    onClick: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = onClick != null) { onClick?.invoke() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (hint.isNotBlank()) {
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun SettingsScreenPreview() {
+    AppTheme {
+        SettingsScreen(
+            initialDepositText = "0.00",
+            budgetText = "未设置",
+            onEditInitialDeposit = {},
+            onEditBudget = {},
+            onManageCategories = {},
+            onBackup = {},
+            onRestore = {}
+        )
+    }
+}
