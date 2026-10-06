@@ -128,7 +128,7 @@ fun SettingsScreen(
             SettingsCard {
                 SettingRow(
                     title = "关于",
-                    subtitle = "ScallionBook v0.3.1 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
+                    subtitle = "一把小葱 v0.3.1 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
                     hint = ""
                 )
             }
