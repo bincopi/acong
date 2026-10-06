@@ -65,6 +65,8 @@ dependencies {
 
     // 截图记账：离线中文 OCR（模型打包进 APK，不需要联网，也不需要 Google Play 服务）
     implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+    // 兜底：中文模型认不出金额时，再用这个（对数字/拉丁字符更准）读一遍
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 
     testImplementation 'junit:junit:4.13.2'
 }

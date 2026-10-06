@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -84,21 +87,28 @@ fun ImportReviewScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        when (state) {
-            is ImportUiState.Idle -> Unit
-            is ImportUiState.Working -> WorkingContent(state, onCancel)
-            is ImportUiState.Failed -> FailedContent(state.message, onCancel)
-            is ImportUiState.Review -> ReviewContent(
-                state = state,
-                expenseCategories = expenseCategories,
-                incomeCategories = incomeCategories,
-                onToggle = onToggle,
-                onSelectAll = onSelectAll,
-                onUpdate = onUpdate,
-                onRemove = onRemove,
-                onSave = onSave,
-                onCancel = onCancel
-            )
+        // 这一页是自己铺满全屏的，要自己避让状态栏 / 手势条 / 输入法
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            when (state) {
+                is ImportUiState.Idle -> Unit
+                is ImportUiState.Working -> WorkingContent(state, onCancel)
+            is ImportUiState.Failed -> FailedContent(state.message, state.rawText, onCancel)
+                is ImportUiState.Review -> ReviewContent(
+                    state = state,
+                    expenseCategories = expenseCategories,
+                    incomeCategories = incomeCategories,
+                    onToggle = onToggle,
+                    onSelectAll = onSelectAll,
+                    onUpdate = onUpdate,
+                    onRemove = onRemove,
+                    onSave = onSave,
+                    onCancel = onCancel
+                )
+            }
         }
     }
 }
@@ -146,19 +156,38 @@ private fun WorkingContent(state: ImportUiState.Working, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun FailedContent(message: String, onCancel: () -> Unit) {
+private fun FailedContent(message: String, rawText: String, onCancel: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
         Header("截图记账", onCancel)
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(Modifier.height(32.dp))
             Text(text = message, textAlign = TextAlign.Center)
+
+            if (rawText.isNotBlank()) {
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = "识别到的文字：",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = rawText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             Spacer(Modifier.height(20.dp))
             Button(onClick = onCancel) { Text("知道了") }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

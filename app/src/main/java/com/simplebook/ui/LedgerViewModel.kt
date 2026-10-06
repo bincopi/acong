@@ -66,7 +66,7 @@ sealed interface ImportUiState {
         val hint: String? = null
     ) : ImportUiState
 
-    data class Failed(val message: String) : ImportUiState
+    data class Failed(val message: String, val rawText: String = "") : ImportUiState
 }
 
 class LedgerViewModel(
@@ -202,29 +202,50 @@ class LedgerViewModel(
                 _importState.value = ImportUiState.Working(index, total)
                 try {
                     val lines = ScreenshotOcr.recognize(appContext, uri)
-                    val result = ScreenshotParser.parse(
+                    var result = ScreenshotParser.parse(
                         lines = lines,
                         expenseCategories = expenseCategories,
                         incomeCategories = incomeCategories
                     )
+                    // 中文模型偶尔会把金额里的数字认成汉字（例如「¥17.00」->「¥到7.00」），
+                    // 一笔都没认出来时，再用对数字更准的拉丁模型读一遍。
+                    if (result.candidates.isEmpty()) {
+                        val latinLines = try {
+                            ScreenshotOcr.recognizeLatin(appContext, uri)
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                        if (latinLines.isNotEmpty()) {
+                            val merged = ScreenshotParser.parse(
+                                lines = lines + latinLines,
+                                expenseCategories = expenseCategories,
+                                incomeCategories = incomeCategories
+                            )
+                            if (merged.candidates.isNotEmpty()) {
+                                result = merged
+                            }
+                        }
+                    }
                     if (rawText.isNotEmpty()) rawText.append("\n\n")
                     rawText.append("— 第 ").append(index + 1).append(" 张 —\n").append(result.rawText)
                     result.candidates.forEach { candidate ->
                         nextId += 1
                         collected += candidate.copy(id = nextId)
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    android.util.Log.w("ScallionBook", "截图识别失败: $uri", e)
                     failed += 1
                 }
             }
 
             _importState.value = if (collected.isEmpty()) {
                 ImportUiState.Failed(
-                    if (failed > 0) {
+                    message = if (failed > 0) {
                         "有 $failed 张图没能读取或识别"
                     } else {
                         "没认出金额。可以试试把付款金额一起截进来，或者手动记一笔"
-                    }
+                    },
+                    rawText = rawText.toString()
                 )
             } else {
                 ImportUiState.Review(

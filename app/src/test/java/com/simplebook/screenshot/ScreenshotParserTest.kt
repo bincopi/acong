@@ -202,4 +202,54 @@ class ScreenshotParserTest {
         assertEquals(0, result.candidates.size)
         assertTrue("没有金额时应该给出提示", result.hint != null)
     }
+
+    /**
+     * OCR 实测踩到的坑：ML Kit 中文模型把「¥17.00」读成了「¥到7.00」，
+     * 金额符号后面夹了个汉字，不能因此整条丢掉（金额本身只能人工核对）。
+     */
+    @Test
+    fun amountWithStrayCharacterAfterSymbolIsRecognized() {
+        val result = ScreenshotParser.parse(
+            listOf(
+                line("微信支付", 0),
+                line("支付成功", 100),
+                line("¥到7.00", 200),
+                line("肯德基(万达广场店)", 300),
+                line("2026-09-12 12:30:15", 400)
+            ),
+            now = now,
+            zone = zone
+        )
+
+        assertEquals(1, result.candidates.size)
+        val c = result.candidates.first()
+        assertEquals(RecordType.EXPENSE, c.type)
+        assertEquals(700L, c.amountCents)
+        assertEquals("餐饮", c.category)
+        assertTrue("备注应包含肯德基，实际：${c.note}", c.note.contains("肯德基"))
+    }
+
+    @Test
+    fun bareAmountAfterNonSpaceCharacterIsRecognized() {
+        val result = ScreenshotParser.parse(
+            listOf(line("到7.00 肯德基", 0)),
+            now = now,
+            zone = zone
+        )
+
+        assertEquals(1, result.candidates.size)
+        assertEquals(700L, result.candidates.first().amountCents)
+    }
+
+    /** 放宽金额边界后，日期时间不能被误当成金额 */
+    @Test
+    fun dateAndTimeAreNotTreatedAsAmount() {
+        val result = ScreenshotParser.parse(
+            listOf(line("2026-09-12 12:30:15", 0), line("09-12 08:15", 100)),
+            now = now,
+            zone = zone
+        )
+
+        assertEquals(0, result.candidates.size)
+    }
 }
