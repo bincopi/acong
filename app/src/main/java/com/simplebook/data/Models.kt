@@ -28,3 +28,12 @@ sealed interface ImportOutcome {
     data class Success(val summary: ImportSummary) : ImportOutcome
     data class Failure(val message: String) : ImportOutcome
 }
+
+/** 待写入数据库的一条记录（截图记账批量保存时用） */
+data class NewRecord(
+    val type: String,
+    val amountCents: Long,
+    val category: String,
+    val note: String,
+    val occurredAt: Long
+)
