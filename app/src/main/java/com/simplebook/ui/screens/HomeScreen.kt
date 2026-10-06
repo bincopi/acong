@@ -60,7 +60,6 @@ fun HomeScreen(
     onRecordClick: (RecordType) -> Unit,
     onEntryClick: (UiEntry) -> Unit,
     onDeleteEntry: (Long) -> Unit,
-    onImportScreenshot: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -155,15 +154,6 @@ fun HomeScreen(
                 ) {
                     Text("记收入")
                 }
-            }
-        }
-
-        item {
-            OutlinedButton(
-                onClick = onImportScreenshot,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("📷 从截图记账（自动识别金额）")
             }
         }
 
@@ -448,8 +438,7 @@ private fun HomeScreenPreview() {
             dayGroups = previewDayGroups,
             onRecordClick = {},
             onEntryClick = {},
-            onDeleteEntry = {},
-            onImportScreenshot = {}
+            onDeleteEntry = {}
         )
     }
 }

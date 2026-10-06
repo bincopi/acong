@@ -1,18 +1,12 @@
 package com.simplebook.ui
 
-import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.simplebook.data.CategoryEntity
 import com.simplebook.data.ImportOutcome
 import com.simplebook.data.LedgerRepository
-import com.simplebook.data.NewRecord
 import com.simplebook.data.RecordEntity
-import com.simplebook.screenshot.ImportCandidate
-import com.simplebook.screenshot.ScreenshotOcr
-import com.simplebook.screenshot.ScreenshotParser
 import com.simplebook.ui.model.CategoryItem
 import com.simplebook.ui.model.CategoryStat
 import com.simplebook.ui.model.DayGroup
@@ -52,26 +46,8 @@ data class LedgerUiState(
     val statsIncomeCategories: List<CategoryStat> = emptyList()
 )
 
-/** 截图记账的界面状态 */
-sealed interface ImportUiState {
-    data object Idle : ImportUiState
-
-    /** 正在识别第 done/total 张 */
-    data class Working(val done: Int, val total: Int) : ImportUiState
-
-    /** 识别完成，等用户确认 */
-    data class Review(
-        val candidates: List<ImportCandidate>,
-        val rawText: String = "",
-        val hint: String? = null
-    ) : ImportUiState
-
-    data class Failed(val message: String, val rawText: String = "") : ImportUiState
-}
-
 class LedgerViewModel(
-    private val repository: LedgerRepository,
-    private val appContext: Context
+    private val repository: LedgerRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LedgerUiState())
@@ -171,142 +147,6 @@ class LedgerViewModel(
         viewModelScope.launch {
             repository.deleteCategory(id)
             refresh()
-        }
-    }
-
-    // ---------------- 截图记账 ----------------
-
-    private val _importState = MutableStateFlow<ImportUiState>(ImportUiState.Idle)
-    val importState: StateFlow<ImportUiState> = _importState.asStateFlow()
-
-    /** 把选中的（或分享进来的）截图逐张识别成记账候选 */
-    fun importFromScreenshots(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        viewModelScope.launch {
-            val total = uris.size
-            _importState.value = ImportUiState.Working(0, total)
-
-            val expenseCategories = repository.getCategories(LedgerRepository.EXPENSE)
-                .map { it.name }
-                .ifEmpty { ScreenshotParser.DEFAULT_EXPENSE_CATEGORIES }
-            val incomeCategories = repository.getCategories(LedgerRepository.INCOME)
-                .map { it.name }
-                .ifEmpty { ScreenshotParser.DEFAULT_INCOME_CATEGORIES }
-
-            val collected = mutableListOf<ImportCandidate>()
-            val rawText = StringBuilder()
-            var failed = 0
-            var nextId = 0L
-
-            uris.forEachIndexed { index, uri ->
-                _importState.value = ImportUiState.Working(index, total)
-                try {
-                    val lines = ScreenshotOcr.recognize(appContext, uri)
-                    var result = ScreenshotParser.parse(
-                        lines = lines,
-                        expenseCategories = expenseCategories,
-                        incomeCategories = incomeCategories
-                    )
-                    // 中文模型偶尔会把金额里的数字认成汉字（例如「¥17.00」->「¥到7.00」），
-                    // 一笔都没认出来时，再用对数字更准的拉丁模型读一遍。
-                    if (result.candidates.isEmpty()) {
-                        val latinLines = try {
-                            ScreenshotOcr.recognizeLatin(appContext, uri)
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                        if (latinLines.isNotEmpty()) {
-                            val merged = ScreenshotParser.parse(
-                                lines = lines + latinLines,
-                                expenseCategories = expenseCategories,
-                                incomeCategories = incomeCategories
-                            )
-                            if (merged.candidates.isNotEmpty()) {
-                                result = merged
-                            }
-                        }
-                    }
-                    if (rawText.isNotEmpty()) rawText.append("\n\n")
-                    rawText.append("— 第 ").append(index + 1).append(" 张 —\n").append(result.rawText)
-                    result.candidates.forEach { candidate ->
-                        nextId += 1
-                        collected += candidate.copy(id = nextId)
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.w("ScallionBook", "截图识别失败: $uri", e)
-                    failed += 1
-                }
-            }
-
-            _importState.value = if (collected.isEmpty()) {
-                ImportUiState.Failed(
-                    message = if (failed > 0) {
-                        "有 $failed 张图没能读取或识别"
-                    } else {
-                        "没认出金额。可以试试把付款金额一起截进来，或者手动记一笔"
-                    },
-                    rawText = rawText.toString()
-                )
-            } else {
-                ImportUiState.Review(
-                    candidates = collected.sortedByDescending { it.occurredAt },
-                    rawText = rawText.toString(),
-                    hint = if (failed > 0) "有 $failed 张图识别失败，已跳过" else null
-                )
-            }
-        }
-    }
-
-    fun cancelImport() {
-        _importState.value = ImportUiState.Idle
-    }
-
-    fun toggleImportCandidate(id: Long) = updateImportCandidates { list ->
-        list.map { if (it.id == id) it.copy(selected = !it.selected) else it }
-    }
-
-    fun setAllImportCandidatesSelected(selected: Boolean) = updateImportCandidates { list ->
-        list.map { it.copy(selected = selected) }
-    }
-
-    fun updateImportCandidate(candidate: ImportCandidate) = updateImportCandidates { list ->
-        list.map { if (it.id == candidate.id) candidate else it }
-    }
-
-    fun removeImportCandidate(id: Long) = updateImportCandidates { list ->
-        list.filterNot { it.id == id }
-    }
-
-    private fun updateImportCandidates(
-        transform: (List<ImportCandidate>) -> List<ImportCandidate>
-    ) {
-        val current = _importState.value
-        if (current is ImportUiState.Review) {
-            _importState.value = current.copy(candidates = transform(current.candidates))
-        }
-    }
-
-    fun saveImportCandidates(onSaved: (Int) -> Unit = {}) {
-        val current = _importState.value
-        if (current !is ImportUiState.Review) return
-        val selected = current.candidates.filter { it.selected && it.amountCents > 0L }
-        if (selected.isEmpty()) return
-
-        viewModelScope.launch {
-            repository.addRecords(
-                selected.map { candidate ->
-                    NewRecord(
-                        type = candidate.type.storageName,
-                        amountCents = candidate.amountCents,
-                        category = candidate.category,
-                        note = candidate.note.trim(),
-                        occurredAt = candidate.occurredAt
-                    )
-                }
-            )
-            _importState.value = ImportUiState.Idle
-            refresh()
-            onSaved(selected.size)
         }
     }
 
@@ -461,14 +301,11 @@ class LedgerViewModel(
             onResult(outcome)
         }
     }
-    class Factory(
-        private val repository: LedgerRepository,
-        private val appContext: Context
-    ) : ViewModelProvider.Factory {
+    class Factory(private val repository: LedgerRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(LedgerViewModel::class.java)) {
-                return LedgerViewModel(repository, appContext) as T
+                return LedgerViewModel(repository) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

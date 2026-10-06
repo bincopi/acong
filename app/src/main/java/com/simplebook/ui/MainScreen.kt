@@ -2,8 +2,6 @@ package com.simplebook.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -34,7 +32,6 @@ import com.simplebook.ui.model.RecordType
 import com.simplebook.ui.model.UiEntry
 import com.simplebook.ui.screens.CategoryManageSheet
 import com.simplebook.ui.screens.HomeScreen
-import com.simplebook.ui.screens.ImportReviewScreen
 import com.simplebook.ui.screens.InitialDepositDialog
 import com.simplebook.ui.screens.MonthlyBudgetDialog
 import com.simplebook.ui.screens.RecordSheet
@@ -89,7 +86,6 @@ private val uiEntrySaver: Saver<UiEntry?, Any> = Saver(
 @Composable
 fun MainScreen(viewModel: LedgerViewModel) {
     val uiState by viewModel.uiState.collectAsState()
-    val importState by viewModel.importState.collectAsState()
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var pendingRecordType by rememberSaveable { mutableStateOf<RecordType?>(null) }
@@ -100,14 +96,6 @@ fun MainScreen(viewModel: LedgerViewModel) {
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
     var showRestoreConfirm by rememberSaveable { mutableStateOf(false) }
-
-    val pickScreenshots = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 8)
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            viewModel.importFromScreenshots(uris)
-        }
-    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -271,26 +259,6 @@ fun MainScreen(viewModel: LedgerViewModel) {
         )
     }
 
-    if (importState !is ImportUiState.Idle) {
-        BackHandler { viewModel.cancelImport() }
-        ImportReviewScreen(
-            state = importState,
-            expenseCategories = uiState.expenseCategories,
-            incomeCategories = uiState.incomeCategories,
-            onToggle = viewModel::toggleImportCandidate,
-            onSelectAll = viewModel::setAllImportCandidatesSelected,
-            onUpdate = viewModel::updateImportCandidate,
-            onRemove = viewModel::removeImportCandidate,
-            onSave = {
-                viewModel.saveImportCandidates { count ->
-                    Toast.makeText(context, "已保存 $count 笔", Toast.LENGTH_SHORT).show()
-                }
-            },
-            onCancel = viewModel::cancelImport
-        )
-        return
-    }
-
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -321,11 +289,6 @@ fun MainScreen(viewModel: LedgerViewModel) {
                 onRecordClick = { pendingRecordType = it },
                 onEntryClick = { editingEntry = it },
                 onDeleteEntry = { id -> viewModel.deleteRecord(id) },
-                onImportScreenshot = {
-                    pickScreenshots.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
                 modifier = contentModifier
             )
             1 -> StatsScreen(

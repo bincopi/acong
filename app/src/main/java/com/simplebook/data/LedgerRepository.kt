@@ -118,34 +118,6 @@ class LedgerRepository(
         dbHelper.writableDatabase.insert(TABLE_RECORDS, null, values)
     }
 
-    /** 批量写入（截图记账一次可能导入多笔），放在一个事务里，要么全成功要么全回滚 */
-    suspend fun addRecords(records: List<NewRecord>): Int = withContext(Dispatchers.IO) {
-        if (records.isEmpty()) return@withContext 0
-        val db = dbHelper.writableDatabase
-        val now = System.currentTimeMillis()
-        db.beginTransaction()
-        try {
-            records.forEach { record ->
-                db.insert(
-                    TABLE_RECORDS,
-                    null,
-                    recordValues(
-                        type = record.type,
-                        amountCents = record.amountCents,
-                        category = record.category,
-                        note = record.note,
-                        occurredAt = record.occurredAt,
-                        now = now
-                    )
-                )
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-        records.size
-    }
-
     suspend fun updateRecord(
         id: Long,
         type: String,
