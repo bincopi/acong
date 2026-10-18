@@ -1,6 +1,6 @@
-# ScallionBook · 葱油饼记账
+# 一把小葱
 
-一个**完全离线**的 Android 本地记账 App：单机运行、不用注册、不联网，账本只存在手机本地的 SQLite 里，需要转移数据时导出/恢复一个 JSON 文件即可。
+一个**完全离线**的 Android 本地记账 App：单机运行、不用注册、不联网，账本只存在手机本地的 SQLite 里，需要转移数据时导出/恢复一个 JSON 文件即可。界面是 iOS 风格的 **Liquid Glass**（半透明玻璃卡片 + 悬浮胶囊导航栏）。
 
 > 自豪的由葱油饼用 AI 开发完成！
 
@@ -25,13 +25,13 @@
 | 项 | 说明 |
 | --- | --- |
 | 语言 | Kotlin |
-| UI | Jetpack Compose + Material 3 |
+| UI | Jetpack Compose + Material 3 + Haze（Liquid Glass 背景模糊） |
 | 架构 | 单 Activity + ViewModel + StateFlow，Repository 负责数据访问 |
 | 存储 | `SQLiteOpenHelper` 手写 SQL（不依赖 Room 或任何第三方库） |
 | 构建 | AGP 8.7.3 / Kotlin 2.0.21 / Gradle 9.3 / JDK 17 |
 | 系统要求 | minSdk 26（Android 8.0），targetSdk 35 |
 
-依赖只有 AndroidX 与 Compose，**没有任何网络库**；`AndroidManifest.xml` 里也没有申请任何权限（连 `INTERNET` 都没有），所以它连偷偷联网的能力都不具备。
+依赖只有 AndroidX、Compose 和 Haze（纯本地绘制，不联网），**没有任何网络库**；`AndroidManifest.xml` 里也没有申请任何权限（连 `INTERNET` 都没有），所以它连偷偷联网的能力都不具备。
 
 ## 目录结构
 
@@ -62,7 +62,7 @@ app/src/main/java/com/simplebook/
 
 ## 数据与备份
 
-- 数据库位置：`/data/data/com.simplebook/databases/simple_ledger.db`
+- 数据库位置：`/data/data/com.xiaocong.app/databases/simple_ledger.db`
 - 备份是纯 JSON 文本，结构如下（金额一律以**分**为单位存储，避免浮点误差）：
 
 ```json
@@ -93,6 +93,12 @@ app/src/main/java/com/simplebook/
 - 注意：`AndroidManifest.xml` 里的 `allowBackup="true"` 意味着账本数据库可能被系统云备份带走，介意的话可以关掉
 
 ## 版本记录
+
+### v0.4.0
+
+- 界面重做：改成 iOS **Liquid Glass** 风格 —— 柔和渐变背景 + 彩色光晕、半透明玻璃卡片（描边高光 + 柔和投影）、悬浮胶囊导航栏，深浅色都适配
+- 包名（applicationId）从 `com.simplebook` 改为 `com.xiaocong.app`；应用名「一把小葱」
+- 注意：换包名后系统会当成一个新应用，旧应用的账本不会自动迁移，需要用「导出备份 → 恢复备份」搬一次
 
 ### v0.3.1
 

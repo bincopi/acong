@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -48,6 +49,9 @@ fun InitialDepositDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
         title = { Text("修改初始存款") },
         text = {
             Column {
@@ -63,6 +67,7 @@ fun InitialDepositDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("金额（元）") },
                     leadingIcon = { Text("¥") },
+                    shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     isError = input.isNotBlank() && (cents == null || cents < 0L),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -103,6 +108,9 @@ fun MonthlyBudgetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
         title = { Text("设置月度预算") },
         text = {
             Column {
@@ -118,6 +126,7 @@ fun MonthlyBudgetDialog(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("金额（元）") },
                     leadingIcon = { Text("¥") },
+                    shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     isError = input.isNotBlank() && (cents == null || cents < 0L),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -159,7 +168,9 @@ fun CategoryManageSheet(
     val duplicated = trimmedName.isNotEmpty() && categories.any { it.name == trimmedName }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)
     ) {
         Column(
             modifier = Modifier
@@ -184,6 +195,7 @@ fun CategoryManageSheet(
                     onValueChange = { newName = it },
                     modifier = Modifier.weight(1f),
                     label = { Text("新分类名称") },
+                    shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     isError = duplicated,
                     supportingText = if (duplicated) {
@@ -248,6 +260,9 @@ fun CategoryManageSheet(
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
             title = { Text("删除分类「${target.name}」？") },
             text = {
                 Text("只会删掉这个分类选项，已经记过的账目不受影响（记录里仍保留原来的分类名）。")

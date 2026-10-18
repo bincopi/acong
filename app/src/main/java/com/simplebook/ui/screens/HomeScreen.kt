@@ -16,18 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
@@ -50,6 +48,9 @@ import com.simplebook.ui.model.UiEntry
 import com.simplebook.ui.model.categoryColor
 import com.simplebook.ui.model.categoryEmoji
 import com.simplebook.ui.theme.AppTheme
+import com.simplebook.ui.theme.GlassPanel
+import com.simplebook.ui.theme.GlassPrimaryButton
+import com.simplebook.ui.theme.GlassSecondaryButton
 
 @Composable
 fun HomeScreen(
@@ -87,6 +88,9 @@ fun HomeScreen(
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
             title = { Text("删除这条记录？") },
             text = {
                 Text(
@@ -121,7 +125,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -142,17 +146,21 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(
+                GlassPrimaryButton(
                     onClick = { onRecordClick(RecordType.EXPENSE) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
                 ) {
-                    Text("记支出")
+                    Text("记支出", fontWeight = FontWeight.SemiBold)
                 }
-                OutlinedButton(
+                GlassSecondaryButton(
                     onClick = { onRecordClick(RecordType.INCOME) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
                 ) {
-                    Text("记收入")
+                    Text("记收入", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -162,8 +170,15 @@ fun HomeScreen(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
                 label = { Text("搜索分类 / 备注 / 金额") },
-                singleLine = true
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                )
             )
         }
 
@@ -214,50 +229,44 @@ fun HomeScreen(
 
 @Composable
 private fun BudgetWarningCard(budgetText: String) {
-    Card(
+    GlassPanel(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
-        )
+        shape = RoundedCornerShape(22.dp),
+        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.20f),
+        contentPadding = PaddingValues(16.dp)
     ) {
         Text(
             text = "本月支出已超过预算 ¥$budgetText",
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(16.dp)
+            color = MaterialTheme.colorScheme.error
         )
     }
 }
 @Composable
 private fun MonthExpenseCard(monthExpenseText: String, modifier: Modifier = Modifier) {
-    Card(
+    GlassPanel(
         modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        )
+        shape = RoundedCornerShape(30.dp),
+        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp)
-        ) {
-            Text(
-                text = "本月支出",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "¥ $monthExpenseText",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "本月支出合计",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+        Text(
+            text = "本月支出",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "¥ $monthExpenseText",
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "本月支出合计",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -267,15 +276,11 @@ private fun DaySection(
     onEntryClick: (UiEntry) -> Unit,
     onDeleteClick: (UiEntry) -> Unit
 ) {
-    Card(
+    GlassPanel(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = RoundedCornerShape(24.dp),
+        contentPadding = PaddingValues(vertical = 4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 4.dp)
-        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -318,7 +323,6 @@ private fun DaySection(
                     )
                 }
             }
-        }
     }
 }
 

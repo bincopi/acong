@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.simplebook.ui.model.RecordType
+import com.simplebook.ui.theme.GlassPrimaryButton
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -97,7 +98,9 @@ fun RecordSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = modifier
+        modifier = modifier,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)
     ) {
         Column(
             modifier = Modifier
@@ -139,6 +142,7 @@ fun RecordSheet(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("金额") },
                 leadingIcon = { Text("¥") },
+                shape = RoundedCornerShape(16.dp),
                 singleLine = true,
                 isError = amount.isNotBlank() && (amountCents == null || amountCents <= 0L),
                 keyboardOptions = KeyboardOptions(
@@ -173,6 +177,7 @@ fun RecordSheet(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("日期") },
                     trailingIcon = { Text(text = "📅") },
+                    shape = RoundedCornerShape(16.dp),
                     readOnly = true,
                     singleLine = true
                 )
@@ -188,10 +193,11 @@ fun RecordSheet(
                 onValueChange = { note = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("备注（选填）") },
+                shape = RoundedCornerShape(16.dp),
                 singleLine = true
             )
 
-            Button(
+            GlassPrimaryButton(
                 onClick = {
                     val cents = amountCents
                     if (cents != null && cents > 0L) {

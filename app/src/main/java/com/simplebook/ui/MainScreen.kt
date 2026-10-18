@@ -2,29 +2,48 @@ package com.simplebook.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import android.provider.OpenableColumns
 import android.widget.Toast
 import com.simplebook.data.ImportOutcome
@@ -37,6 +56,12 @@ import com.simplebook.ui.screens.MonthlyBudgetDialog
 import com.simplebook.ui.screens.RecordSheet
 import com.simplebook.ui.screens.SettingsScreen
 import com.simplebook.ui.screens.StatsScreen
+import com.simplebook.ui.theme.LiquidBackground
+import com.simplebook.ui.theme.LocalGlassHaze
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 
 private data class BottomItem(
     val label: String,
@@ -234,6 +259,9 @@ fun MainScreen(viewModel: LedgerViewModel) {
     if (showRestoreConfirm) {
         AlertDialog(
             onDismissRequest = { showRestoreConfirm = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
             title = { Text("恢复备份") },
             text = {
                 Text(
@@ -259,61 +287,146 @@ fun MainScreen(viewModel: LedgerViewModel) {
         )
     }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                bottomItems.forEachIndexed { index, item ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label
-                            )
-                        },
-                        label = { Text(item.label) }
+    val hazeState = remember { HazeState() }
+
+    CompositionLocalProvider(LocalGlassHaze provides hazeState) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // 模糊源：整页背景 + 内容，玻璃面板会把它们磨砂化
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .haze(hazeState)
+            ) {
+                LiquidBackground()
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                ) {
+                    when (selectedTab) {
+                        0 -> HomeScreen(
+                            monthExpenseText = uiState.homeMonthExpenseText,
+                            isOverBudget = uiState.isOverBudget,
+                            budgetText = uiState.budgetText,
+                            dayGroups = uiState.dayGroups,
+                            onRecordClick = { pendingRecordType = it },
+                            onEntryClick = { editingEntry = it },
+                            onDeleteEntry = { id -> viewModel.deleteRecord(id) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        1 -> StatsScreen(
+                            monthLabel = uiState.statsMonthLabel,
+                            expenseTotalText = uiState.statsExpenseTotalText,
+                            incomeTotalText = uiState.statsIncomeTotalText,
+                            expenseStats = uiState.statsExpenseCategories,
+                            incomeStats = uiState.statsIncomeCategories,
+                            balanceText = uiState.balanceText,
+                            initialBalanceText = uiState.initialBalanceText,
+                            dailyAverageText = uiState.statsDailyAverageText,
+                            onPreviousMonth = { viewModel.previousMonth() },
+                            onNextMonth = { viewModel.nextMonth() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        else -> SettingsScreen(
+                            initialDepositText = uiState.initialBalanceText,
+                            budgetText = uiState.budgetText,
+                            onEditInitialDeposit = { showInitialDeposit = true },
+                            onEditBudget = { showBudgetDialog = true },
+                            onManageCategories = { showCategoryManager = true },
+                            onBackup = { backupLauncher.launch("scallionbook-backup.json") },
+                            onRestore = { showRestoreConfirm = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+
+            GlassNavBar(
+                selected = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 26.dp)
+                    .padding(bottom = 10.dp)
+            )
+        }
+    }
+}
+
+/** 悬浮在底部的玻璃导航条（胶囊形） */
+@Composable
+private fun GlassNavBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dark = isSystemInDarkTheme()
+    val hazeState = LocalGlassHaze.current
+    val shape = RoundedCornerShape(32.dp)
+    val fill = if (dark) Color(0xFF2C2C2E).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.62f)
+    val glass = if (hazeState != null) {
+        Modifier.hazeChild(
+            state = hazeState,
+            shape = shape,
+            style = HazeStyle(tint = fill, blurRadius = 28.dp, noiseFactor = 0.04f)
+        )
+    } else {
+        Modifier
+    }
+    val borderBrush = if (dark) {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f)))
+    } else {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.30f)))
+    }
+
+    Row(
+        modifier = modifier
+            .then(glass)
+            .shadow(
+                elevation = 22.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.08f),
+                spotColor = Color.Black.copy(alpha = 0.18f)
+            )
+            .clip(shape)
+            .background(if (dark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.14f))
+            .border(1.dp, borderBrush, shape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        bottomItems.forEachIndexed { index, item ->
+            val active = index == selected
+            Row(
+                modifier = Modifier
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.26f else 0.14f)
+                        else Color.Transparent
+                    )
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = if (active) 16.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.label,
+                    modifier = Modifier.size(20.dp),
+                    tint = if (active) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (active) {
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
-        }
-    ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-
-        when (selectedTab) {
-            0 -> HomeScreen(
-                monthExpenseText = uiState.homeMonthExpenseText,
-                isOverBudget = uiState.isOverBudget,
-                budgetText = uiState.budgetText,
-                dayGroups = uiState.dayGroups,
-                onRecordClick = { pendingRecordType = it },
-                onEntryClick = { editingEntry = it },
-                onDeleteEntry = { id -> viewModel.deleteRecord(id) },
-                modifier = contentModifier
-            )
-            1 -> StatsScreen(
-                monthLabel = uiState.statsMonthLabel,
-                expenseTotalText = uiState.statsExpenseTotalText,
-                incomeTotalText = uiState.statsIncomeTotalText,
-                expenseStats = uiState.statsExpenseCategories,
-                incomeStats = uiState.statsIncomeCategories,
-                balanceText = uiState.balanceText,
-                initialBalanceText = uiState.initialBalanceText,
-                dailyAverageText = uiState.statsDailyAverageText,
-                onPreviousMonth = { viewModel.previousMonth() },
-                onNextMonth = { viewModel.nextMonth() },
-                modifier = contentModifier
-            )
-            else -> SettingsScreen(
-                initialDepositText = uiState.initialBalanceText,
-                budgetText = uiState.budgetText,
-                onEditInitialDeposit = { showInitialDeposit = true },
-                onEditBudget = { showBudgetDialog = true },
-                onManageCategories = { showCategoryManager = true },
-                onBackup = { backupLauncher.launch("scallionbook-backup.json") },
-                onRestore = { showRestoreConfirm = true },
-                modifier = contentModifier
-            )
         }
     }
 }

@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.simplebook.ui.theme.AppTheme
+import com.simplebook.ui.theme.GlassPanel
 
 @Composable
 fun SettingsScreen(
@@ -36,7 +36,7 @@ fun SettingsScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -128,7 +128,7 @@ fun SettingsScreen(
             SettingsCard {
                 SettingRow(
                     title = "关于",
-                    subtitle = "一把小葱 v0.3.1 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
+                    subtitle = "一把小葱 v0.4.0 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
                     hint = ""
                 )
             }
@@ -140,13 +140,12 @@ fun SettingsScreen(
 private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
+    GlassPanel(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = RoundedCornerShape(24.dp),
+        contentPadding = PaddingValues(vertical = 6.dp)
     ) {
-        Column(content = content)
+        content()
     }
 }
 
@@ -184,6 +183,14 @@ private fun ColumnScope.SettingRow(
                 text = hint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
+            )
+        }
+        if (onClick != null) {
+            Text(
+                text = "›",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
     }
