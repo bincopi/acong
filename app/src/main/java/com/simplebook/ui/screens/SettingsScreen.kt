@@ -27,11 +27,16 @@ import com.simplebook.ui.theme.GlassPanel
 fun SettingsScreen(
     initialDepositText: String,
     budgetText: String,
+    autoBackupText: String,
+    webDavConfigured: Boolean,
     onEditInitialDeposit: () -> Unit,
     onEditBudget: () -> Unit,
     onManageCategories: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onBackupNow: () -> Unit,
+    onExportCsv: () -> Unit,
+    onWebDav: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -89,6 +94,16 @@ fun SettingsScreen(
         item {
             SettingsCard {
                 SettingRow(
+                    title = "本地自动备份",
+                    subtitle = "$autoBackupText · 每天自动",
+                    hint = "立即备份",
+                    onClick = onBackupNow
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
                     title = "导出备份",
                     subtitle = "保存为 JSON 文件",
                     hint = "导出",
@@ -109,9 +124,24 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
                 SettingRow(
-                    title = "坚果云同步",
-                    subtitle = "接口预留，后续版本启用",
-                    hint = "未启用"
+                    title = "导出 CSV",
+                    subtitle = "Excel / Numbers 可直接打开",
+                    hint = "导出",
+                    onClick = onExportCsv
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
+                    title = "WebDAV 网盘备份",
+                    subtitle = if (webDavConfigured) {
+                        "已配置 · 换机后可直接恢复"
+                    } else {
+                        "坚果云 / Nextcloud 等，建议使用 HTTPS"
+                    },
+                    hint = if (webDavConfigured) "已配置" else "配置",
+                    onClick = onWebDav
                 )
             }
         }
@@ -128,7 +158,7 @@ fun SettingsScreen(
             SettingsCard {
                 SettingRow(
                     title = "关于",
-                    subtitle = "一把小葱 v0.4.0 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
+                    subtitle = "一把小葱 v0.5.0 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
                     hint = ""
                 )
             }
@@ -203,11 +233,16 @@ private fun SettingsScreenPreview() {
         SettingsScreen(
             initialDepositText = "0.00",
             budgetText = "未设置",
+            autoBackupText = "未备份",
+            webDavConfigured = false,
             onEditInitialDeposit = {},
             onEditBudget = {},
             onManageCategories = {},
             onBackup = {},
-            onRestore = {}
+            onRestore = {},
+            onBackupNow = {},
+            onExportCsv = {},
+            onWebDav = {}
         )
     }
 }

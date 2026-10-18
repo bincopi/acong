@@ -1,12 +1,16 @@
 package com.simplebook.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.simplebook.data.BackupManager
 import com.simplebook.data.CategoryEntity
 import com.simplebook.data.ImportOutcome
 import com.simplebook.data.LedgerRepository
 import com.simplebook.data.RecordEntity
+import com.simplebook.data.WebDavClient
+import com.simplebook.data.WebDavConfig
 import com.simplebook.ui.model.CategoryItem
 import com.simplebook.ui.model.CategoryStat
 import com.simplebook.ui.model.DayGroup
@@ -17,13 +21,26 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** 一次性事件：Snackbar 提示、撤销删除等 */
+sealed interface UiEvent {
+    data class Message(val text: String, val isError: Boolean = false) : UiEvent
+    data class Deleted(val entry: UiEntry) : UiEvent
+}
 
 data class LedgerUiState(
     val balanceText: String = "0.00",
@@ -43,22 +60,46 @@ data class LedgerUiState(
     val statsIncomeTotalText: String = "0.00",
     val statsDailyAverageText: String = "0.00",
     val statsExpenseCategories: List<CategoryStat> = emptyList(),
-    val statsIncomeCategories: List<CategoryStat> = emptyList()
+    val statsIncomeCategories: List<CategoryStat> = emptyList(),
+    val autoBackupText: String = "未备份",
+    val webDavConfigured: Boolean = false
 )
 
 class LedgerViewModel(
-    private val repository: LedgerRepository
+    private val repository: LedgerRepository,
+    private val appContext: Context
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LedgerUiState())
     val uiState: StateFlow<LedgerUiState> = _uiState.asStateFlow()
 
+    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+
     private var selectedMonth: YearMonth = YearMonth.now()
 
     init {
         viewModelScope.launch {
-            repository.ensureCategoriesSeeded()
+            try {
+                repository.ensureCategoriesSeeded()
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Message("数据库初始化失败：${e.message ?: "未知错误"}", true))
+            }
             refresh()
+            autoBackupIfDue()
+        }
+    }
+
+    /** 统一包一层：失败时给用户一个明确提示，而不是静默失败 */
+    private fun launchGuarded(errorPrefix: String, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: Exception) {
+                _events.emit(
+                    UiEvent.Message("$errorPrefix：${e.message ?: "未知错误"}", isError = true)
+                )
+            }
         }
     }
 
@@ -69,7 +110,7 @@ class LedgerViewModel(
         note: String,
         occurredAt: Long = System.currentTimeMillis()
     ) {
-        viewModelScope.launch {
+        launchGuarded("保存失败") {
             repository.addRecord(
                 type = type.storageName,
                 amountCents = amountCents,
@@ -89,7 +130,7 @@ class LedgerViewModel(
         note: String,
         occurredAt: Long
     ) {
-        viewModelScope.launch {
+        launchGuarded("修改失败") {
             repository.updateRecord(
                 id = id,
                 type = type.storageName,
@@ -103,22 +144,39 @@ class LedgerViewModel(
     }
 
     fun deleteRecord(id: Long) {
-        viewModelScope.launch {
+        val entry = _uiState.value.dayGroups.flatMap { it.entries }.firstOrNull { it.id == id }
+        launchGuarded("删除失败") {
             repository.deleteRecord(id)
             refresh()
+            if (entry != null) {
+                _events.emit(UiEvent.Deleted(entry))
+            }
         }
     }
 
+    /** 撤销删除：把刚才那条记录重新写回去 */
+    fun restoreRecord(entry: UiEntry) = launchGuarded("撤销失败") {
+        repository.addRecord(
+            type = entry.type.storageName,
+            amountCents = centsFromAmountText(entry.amountText),
+            category = entry.category,
+            note = entry.note,
+            occurredAt = entry.timestamp
+        )
+        refresh()
+        _events.emit(UiEvent.Message("已恢复这笔记录"))
+    }
+
     fun setInitialBalance(amountCents: Long) {
-        viewModelScope.launch {
+        launchGuarded("保存失败") {
             repository.setInitialBalanceCents(amountCents)
             refresh()
         }
     }
 
     fun setMonthlyBudget(amountCents: Long) {
-        viewModelScope.launch {
-            repository.setMonthlyBudgetCents(amountCents)
+        launchGuarded("保存预算失败") {
+            repository.setBudgetCents(YearMonth.now().toString(), amountCents)
             refresh()
         }
     }
@@ -144,9 +202,148 @@ class LedgerViewModel(
     }
 
     fun deleteCategory(id: Long) {
-        viewModelScope.launch {
+        launchGuarded("删除分类失败") {
             repository.deleteCategory(id)
             refresh()
+        }
+    }
+
+    fun renameCategory(id: Long, newName: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = try {
+                repository.renameCategory(id, newName)
+            } catch (_: Exception) {
+                false
+            }
+            refresh()
+            if (!ok) {
+                _events.emit(UiEvent.Message("重命名失败：名称重复或分类不存在", true))
+            }
+            onResult(ok)
+        }
+    }
+
+    fun mergeCategory(sourceId: Long, targetId: Long) = launchGuarded("合并分类失败") {
+        repository.mergeCategory(sourceId, targetId)
+        refresh()
+        _events.emit(UiEvent.Message("已合并分类"))
+    }
+
+    // ---------------- 备份 / 导出 / WebDAV ----------------
+
+    private fun webDavPrefs() = appContext.getSharedPreferences("webdav", Context.MODE_PRIVATE)
+
+    private fun backupSummary(): String {
+        val last = BackupManager.latestBackupTime(appContext) ?: return "未备份"
+        return "最近 " + SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(last))
+    }
+
+    /** 每天最多自动备份一次，失败不打扰用户 */
+    private suspend fun autoBackupIfDue() {
+        withContext(Dispatchers.IO) {
+            try {
+                val last = BackupManager.latestBackupTime(appContext)
+                val dayMillis = 24L * 60 * 60 * 1000
+                if (last == null || System.currentTimeMillis() - last > dayMillis) {
+                    BackupManager.writeBackup(appContext, repository.buildBackupJson())
+                }
+            } catch (_: Exception) {
+                // 手动备份时会给出明确提示
+            }
+        }
+        _uiState.value = _uiState.value.copy(autoBackupText = backupSummary())
+    }
+
+    fun backupNow(onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = try {
+                withContext(Dispatchers.IO) {
+                    BackupManager.writeBackup(appContext, repository.buildBackupJson())
+                }
+                true
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Message("备份失败：${e.message ?: "未知错误"}", true))
+                false
+            }
+            if (ok) {
+                _uiState.value = _uiState.value.copy(autoBackupText = backupSummary())
+                _events.emit(UiEvent.Message("已备份到应用私有目录"))
+            }
+            onResult(ok)
+        }
+    }
+
+    fun exportCsv(onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val csv = try {
+                repository.buildCsv()
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Message("导出失败：${e.message ?: "未知错误"}", true))
+                null
+            }
+            onResult(csv)
+        }
+    }
+
+    fun currentWebDavConfig(): WebDavConfig? {
+        val prefs = webDavPrefs()
+        return WebDavConfig(
+            serverUrl = prefs.getString("server", "").orEmpty(),
+            username = prefs.getString("user", "").orEmpty(),
+            password = prefs.getString("password", "").orEmpty(),
+            remotePath = prefs.getString("path", "xiaocong/ledger-backup.json").orEmpty()
+        ).takeIf { it.isValid }
+    }
+
+    fun saveWebDavConfig(config: WebDavConfig) {
+        webDavPrefs().edit()
+            .putString("server", config.serverUrl.trim())
+            .putString("user", config.username.trim())
+            .putString("password", config.password)
+            .putString("path", config.remotePath.trim().ifBlank { "xiaocong/ledger-backup.json" })
+            .apply()
+        _uiState.value = _uiState.value.copy(webDavConfigured = config.isValid)
+    }
+
+    fun testWebDav(config: WebDavConfig, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                WebDavClient.test(config).exceptionOrNull()?.message
+            }
+            onResult(error)
+        }
+    }
+
+    fun uploadToWebDav(config: WebDavConfig, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val error = try {
+                val json = repository.buildBackupJson()
+                withContext(Dispatchers.IO) {
+                    WebDavClient.upload(config, json).exceptionOrNull()?.message
+                }
+            } catch (e: Exception) {
+                e.message
+            }
+            onResult(error)
+        }
+    }
+
+    fun downloadFromWebDav(config: WebDavConfig, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val json = withContext(Dispatchers.IO) {
+                    WebDavClient.download(config).getOrThrow()
+                }
+                withContext(Dispatchers.IO) {
+                    // 覆盖本机前再留一份自动备份，云端文件异常时仍有退路
+                    BackupManager.writeBackup(appContext, repository.buildBackupJson())
+                    repository.importBackupJson(json)
+                }
+                refresh()
+                onResult(true, null)
+            } catch (e: Exception) {
+                onResult(false, e.message ?: "未知错误")
+            }
         }
     }
 
@@ -157,7 +354,7 @@ class LedgerViewModel(
         viewModelScope.launch {
             val records = repository.getAllRecords()
             val initialBalance = repository.getInitialBalanceCents()
-            val budget = repository.getMonthlyBudgetCents()
+            val budget = repository.getBudgetCents(YearMonth.now().toString())
             val expenseCategories = repository.getCategories(LedgerRepository.EXPENSE)
             val incomeCategories = repository.getCategories(LedgerRepository.INCOME)
             val state = buildState(
@@ -244,7 +441,9 @@ class LedgerViewModel(
                 records = monthRecords,
                 type = RecordType.INCOME.storageName,
                 totalCents = monthIncomeTotal
-            )
+            ),
+            autoBackupText = backupSummary(),
+            webDavConfigured = currentWebDavConfig() != null
         )
     }
 
@@ -301,15 +500,24 @@ class LedgerViewModel(
             onResult(outcome)
         }
     }
-    class Factory(private val repository: LedgerRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: LedgerRepository,
+        private val appContext: Context
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(LedgerViewModel::class.java)) {
-                return LedgerViewModel(repository) as T
+                return LedgerViewModel(repository, appContext) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }
+}
+
+private fun centsFromAmountText(text: String): Long = try {
+    java.math.BigDecimal(text.replace(",", "")).movePointRight(2).longValueExact()
+} catch (_: Exception) {
+    0L
 }
 
 private fun RecordEntity.toUiEntry(): UiEntry {

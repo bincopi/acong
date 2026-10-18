@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val viewModel by viewModels<LedgerViewModel> {
-        LedgerViewModel.Factory(repository)
+        LedgerViewModel.Factory(repository, applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

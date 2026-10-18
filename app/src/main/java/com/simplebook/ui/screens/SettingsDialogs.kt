@@ -1,18 +1,22 @@
 package com.simplebook.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -34,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.simplebook.ui.model.CategoryItem
+import com.simplebook.data.WebDavConfig
 import java.math.BigDecimal
 
 @Composable
@@ -159,11 +165,16 @@ fun MonthlyBudgetDialog(
 fun CategoryManageSheet(
     categories: List<CategoryItem>,
     onAdd: (String) -> Unit,
+    onRename: (Long, String, (Boolean) -> Unit) -> Unit,
+    onMerge: (Long, Long) -> Unit,
     onDelete: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
     var newName by rememberSaveable { mutableStateOf("") }
-    var pendingDelete by remember { mutableStateOf<CategoryItem?>(null) }
+    var editing by remember { mutableStateOf<CategoryItem?>(null) }
+    var deleting by remember { mutableStateOf<CategoryItem?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editError by remember { mutableStateOf<String?>(null) }
     val trimmedName = newName.trim()
     val duplicated = trimmedName.isNotEmpty() && categories.any { it.name == trimmedName }
 
@@ -226,6 +237,11 @@ fun CategoryManageSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable(enabled = !category.isSystem) {
+                                editing = category
+                                editName = category.name
+                                editError = null
+                            }
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -241,12 +257,11 @@ fun CategoryManageSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            IconButton(onClick = { pendingDelete = category }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = "删除 ${category.name}"
-                                )
-                            }
+                            Text(
+                                text = "编辑 ›",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
@@ -256,29 +271,277 @@ fun CategoryManageSheet(
         }
     }
 
-    // 删除分类前确认一次，说明清楚不影响已记录的账目
-    pendingDelete?.let { target ->
+    // 编辑分类：改名 / 合并到其他分类（历史记录会跟着走）/ 删除
+    editing?.let { target ->
+        val others = categories.filter { it.id != target.id }
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
+            onDismissRequest = { editing = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            title = { Text("编辑分类「${target.name}」") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it; editError = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("分类名称") },
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true
+                    )
+                    editError?.let { error ->
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    if (others.isNotEmpty()) {
+                        Text(
+                            text = "合并到其他分类（历史记录一起移动）：",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(
+                            modifier = Modifier
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            others.forEach { other ->
+                                TextButton(
+                                    onClick = {
+                                        onMerge(target.id, other.id)
+                                        editing = null
+                                    }
+                                ) {
+                                    Text("合并到「${other.name}」")
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val name = editName.trim()
+                        if (name.isEmpty()) {
+                            editError = "名称不能为空"
+                        } else {
+                            onRename(target.id, name) { ok ->
+                                if (ok) editing = null else editError = "重命名失败：名称重复或分类不存在"
+                            }
+                        }
+                    }
+                ) {
+                    Text("重命名")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            deleting = target
+                            editing = null
+                        }
+                    ) {
+                        Text("删除", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { editing = null }) {
+                        Text("取消")
+                    }
+                }
+            }
+        )
+    }
+
+    deleting?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
             shape = RoundedCornerShape(28.dp),
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             title = { Text("删除分类「${target.name}」？") },
             text = {
-                Text("只会删掉这个分类选项，已经记过的账目不受影响（记录里仍保留原来的分类名）。")
+                Text("删除后该分类不再出现在记账选项中，已有记录会保留分类名称。")
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         onDelete(target.id)
-                        pendingDelete = null
+                        deleting = null
                     }
                 ) {
                     Text("删除", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { deleting = null }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+}
+
+/**
+ * WebDAV 网盘备份配置：坚果云 / Nextcloud 等。
+ * 密码保存在应用私有目录（未额外加密），建议使用网盘的「应用密码」而不是登录密码。
+ */
+@Composable
+fun WebDavDialog(
+    initial: WebDavConfig?,
+    onDismiss: () -> Unit,
+    onSave: (WebDavConfig) -> Unit,
+    onTest: (WebDavConfig, (String?) -> Unit) -> Unit,
+    onUpload: (WebDavConfig, (String?) -> Unit) -> Unit,
+    onDownload: (WebDavConfig, (Boolean, String?) -> Unit) -> Unit
+) {
+    var server by rememberSaveable {
+        mutableStateOf(initial?.serverUrl ?: "https://dav.jianguoyun.com/dav/")
+    }
+    var user by rememberSaveable { mutableStateOf(initial?.username.orEmpty()) }
+    var password by rememberSaveable { mutableStateOf(initial?.password.orEmpty()) }
+    var remotePath by rememberSaveable {
+        mutableStateOf(initial?.remotePath ?: "xiaocong/ledger-backup.json")
+    }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+    val config = WebDavConfig(server, user, password, remotePath)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        title = { Text("WebDAV 网盘备份") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "坚果云：服务器填 https://dav.jianguoyun.com/dav/，密码用「应用密码」。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = server,
+                    onValueChange = { server = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("服务器地址") },
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = user,
+                    onValueChange = { user = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("账号") },
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("应用密码") },
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                OutlinedTextField(
+                    value = remotePath,
+                    onValueChange = { remotePath = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("远程文件路径") },
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true
+                )
+                if (status.isNotBlank()) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status.startsWith("失败")) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        enabled = !busy && config.isValid,
+                        onClick = {
+                            busy = true
+                            onTest(config) { error ->
+                                busy = false
+                                status = if (error == null) "连接成功" else "失败：$error"
+                            }
+                        }
+                    ) {
+                        Text("测试连接")
+                    }
+                    TextButton(
+                        enabled = !busy && config.isValid,
+                        onClick = {
+                            busy = true
+                            onUpload(config) { error ->
+                                busy = false
+                                status = if (error == null) "已上传到网盘" else "失败：$error"
+                            }
+                        }
+                    ) {
+                        Text("立即上传")
+                    }
+                }
+                TextButton(
+                    enabled = !busy && config.isValid,
+                    onClick = { showRestoreConfirm = true }
+                ) {
+                    Text("从云端恢复（覆盖本机）", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(config) },
+                enabled = config.isValid
+            ) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+
+    if (showRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            title = { Text("从云端恢复？") },
+            text = {
+                Text("这会用云端的 JSON 覆盖本机记录、预算和分类。恢复前会自动在本机保存一份当前账本备份。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRestoreConfirm = false
+                        busy = true
+                        onDownload(config) { ok, error ->
+                            busy = false
+                            status = if (ok) "已从云端恢复" else "失败：${error ?: "未知错误"}"
+                        }
+                    }
+                ) {
+                    Text("恢复", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false }) {
                     Text("取消")
                 }
             }

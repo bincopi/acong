@@ -48,6 +48,7 @@ import com.simplebook.ui.model.UiEntry
 import com.simplebook.ui.model.categoryColor
 import com.simplebook.ui.model.categoryEmoji
 import com.simplebook.ui.theme.AppTheme
+import com.simplebook.ui.theme.AppColors
 import com.simplebook.ui.theme.GlassPanel
 import com.simplebook.ui.theme.GlassPrimaryButton
 import com.simplebook.ui.theme.GlassSecondaryButton
@@ -101,7 +102,7 @@ fun HomeScreen(
                         if (target.note.isNotBlank()) {
                             append("\n备注：").append(target.note)
                         }
-                        append("\n\n删除后无法恢复。")
+                        append("\n\n删除后可以在提示条上点「撤销」找回。")
                     }
                 )
             },
@@ -247,25 +248,28 @@ private fun MonthExpenseCard(monthExpenseText: String, modifier: Modifier = Modi
     GlassPanel(
         modifier = modifier,
         shape = RoundedCornerShape(30.dp),
-        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+        tint = AppColors.LeafDeep,
+        strongTint = true,
+        contentColor = Color.White,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp)
     ) {
         Text(
             text = "本月支出",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = Color.White.copy(alpha = 0.72f)
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = "¥ $monthExpenseText",
             style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = Color.White
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = "本月支出合计",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = Color.White.copy(alpha = 0.65f)
         )
     }
 }

@@ -47,11 +47,11 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
     val gradient = if (dark) {
         Brush.linearGradient(
-            listOf(Color(0xFF08080C), Color(0xFF111621), Color(0xFF0B1013))
+            listOf(Color(0xFF05100A), Color(0xFF0B1A12), Color(0xFF07140D))
         )
     } else {
         Brush.linearGradient(
-            listOf(Color(0xFFF7F9FF), Color(0xFFF0F8F3), Color(0xFFFFF6F7))
+            listOf(Color(0xFFFCFEFB), Color(0xFFEFF8F0), Color(0xFFF9FCF4))
         )
     }
 
@@ -62,8 +62,8 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
                 .offset(x = (-90).dp, y = (-70).dp)
                 .blur(110.dp)
                 .background(
-                    if (dark) Color(0xFF2F5BFF).copy(alpha = 0.42f)
-                    else Color(0xFF7FA9FF).copy(alpha = 0.50f),
+                    if (dark) Color(0xFF1E6B45).copy(alpha = 0.55f)
+                    else Color(0xFF9DD8B2).copy(alpha = 0.55f),
                     CircleShape
                 )
         )
@@ -74,8 +74,8 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
                 .offset(x = 90.dp, y = 120.dp)
                 .blur(110.dp)
                 .background(
-                    if (dark) Color(0xFF16A085).copy(alpha = 0.34f)
-                    else Color(0xFF8FE3BC).copy(alpha = 0.50f),
+                    if (dark) Color(0xFF2E7D4F).copy(alpha = 0.42f)
+                    else Color(0xFFD8EEC4).copy(alpha = 0.60f),
                     CircleShape
                 )
         )
@@ -86,8 +86,8 @@ fun LiquidBackground(modifier: Modifier = Modifier) {
                 .offset(x = (-70).dp, y = 60.dp)
                 .blur(110.dp)
                 .background(
-                    if (dark) Color(0xFF8E4BFF).copy(alpha = 0.26f)
-                    else Color(0xFFFFB3C9).copy(alpha = 0.34f),
+                    if (dark) Color(0xFF4A3A1E).copy(alpha = 0.35f)
+                    else Color(0xFFF3EAD3).copy(alpha = 0.55f),
                     CircleShape
                 )
         )
@@ -103,13 +103,25 @@ fun GlassPanel(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(26.dp),
     tint: Color? = null,
+    strongTint: Boolean = false,
+    contentColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val dark = isSystemInDarkTheme()
-    val baseColor = tint?.copy(alpha = 1f) ?: if (dark) Color(0xFF2C2C2E) else Color.White
-    val topAlpha = if (tint != null) 0.42f else if (dark) 0.72f else 0.76f
-    val bottomAlpha = if (tint != null) 0.26f else if (dark) 0.56f else 0.50f
+    val baseColor = tint?.copy(alpha = 1f) ?: if (dark) Color(0xFF12241A) else Color.White
+    val topAlpha = when {
+        strongTint && tint != null -> 0.92f
+        tint != null -> 0.42f
+        dark -> 0.72f
+        else -> 0.76f
+    }
+    val bottomAlpha = when {
+        strongTint && tint != null -> 0.74f
+        tint != null -> 0.26f
+        dark -> 0.56f
+        else -> 0.50f
+    }
     val fillBrush = Brush.verticalGradient(
         listOf(baseColor.copy(alpha = topAlpha), baseColor.copy(alpha = bottomAlpha))
     )
@@ -131,7 +143,9 @@ fun GlassPanel(
             .background(fillBrush)
             .border(1.dp, borderBrush, shape)
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        CompositionLocalProvider(
+            LocalContentColor provides (contentColor ?: MaterialTheme.colorScheme.onSurface)
+        ) {
             Column(
                 modifier = Modifier.padding(contentPadding),
                 content = content
@@ -140,7 +154,7 @@ fun GlassPanel(
     }
 }
 
-/** 主按钮：实心系统蓝胶囊 */
+/** 主按钮：实心葱绿胶囊 */
 @Composable
 fun GlassPrimaryButton(
     onClick: () -> Unit,

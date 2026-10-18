@@ -15,6 +15,7 @@ class LedgerDbHelper(context: Context) : SQLiteOpenHelper(
         createRecordsTable(db)
         createCategoriesTable(db)
         createSettingsTable(db)
+        createBudgetsTable(db)
         createIndices(db)
     }
 
@@ -26,6 +27,30 @@ class LedgerDbHelper(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 3) {
             createSettingsTable(db)
             createIndices(db)
+        }
+        if (oldVersion < 4) {
+            // 记录改成按分类 id 关联（同时保留分类名快照，改名不影响历史显示）
+            db.execSQL("ALTER TABLE records ADD COLUMN category_id INTEGER")
+            createBudgetsTable(db)
+            db.execSQL(
+                """
+                UPDATE records SET category_id = (
+                    SELECT c.id FROM categories c
+                    WHERE c.type = records.type AND c.name = records.category
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_records_category_id ON records(category_id)"
+            )
+            // 旧的全局预算迁移到当前月份
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO budgets(month, cents)
+                SELECT strftime('%Y-%m','now','localtime'), CAST(value AS INTEGER)
+                FROM settings WHERE key = 'monthly_budget_cents'
+                """.trimIndent()
+            )
         }
     }
 
@@ -40,7 +65,19 @@ class LedgerDbHelper(context: Context) : SQLiteOpenHelper(
                 note TEXT NOT NULL,
                 occurred_at INTEGER NOT NULL,
                 created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
+                updated_at INTEGER NOT NULL,
+                category_id INTEGER
+            )
+            """.trimIndent()
+        )
+    }
+
+    private fun createBudgetsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS budgets (
+                month TEXT PRIMARY KEY,
+                cents INTEGER NOT NULL
             )
             """.trimIndent()
         )
@@ -75,10 +112,13 @@ class LedgerDbHelper(context: Context) : SQLiteOpenHelper(
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS idx_records_occurred_at ON records(occurred_at)"
         )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_records_category_id ON records(category_id)"
+        )
     }
 
     companion object {
         const val DATABASE_NAME = "simple_ledger.db"
-        const val DATABASE_VERSION = 3
+        const val DATABASE_VERSION = 4
     }
 }

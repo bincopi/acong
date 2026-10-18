@@ -1,6 +1,8 @@
 # 一把小葱
 
-一个**完全离线**的 Android 本地记账 App：单机运行、不用注册、不联网，账本只存在手机本地的 SQLite 里，需要转移数据时导出/恢复一个 JSON 文件即可。界面是 iOS 风格的 **Liquid Glass**（半透明玻璃卡片 + 悬浮胶囊导航栏）。
+一个**离线优先**的 Android 本地记账 App：不用注册，日常记账不需要联网，账本默认只存在手机本地的 SQLite 里。需要转移数据时可以导出/恢复 JSON，也可以按需配置 WebDAV 网盘备份。
+
+界面采用 iOS 风格的 **Liquid Glass**（半透明玻璃卡片 + 悬浮胶囊导航栏），配色取自真实小葱的深绿、翠绿和葱白，并用柔和光晕与渐变做出层次感。
 
 > 自豪的由葱油饼用 AI 开发完成！
 
@@ -10,15 +12,27 @@
 - **流水首页**：按天分组（今天 / 昨天 / 月日），每天显示支出与收入小计，支持按分类、备注、金额搜索
 - **统计**：按月翻页，看支出 / 收入合计、结余构成、日均支出、以及各分类占比环形图
 - **结余**：`当前结余 = 初始存款 + 总收入 − 总支出`，金额可一键隐藏
-- **月度预算**：设置预算，本月超支时首页给出提醒
-- **分类管理**：内置常用分类，也可以自己加（重名会被拦下）
-- **备份恢复**：导出 / 恢复 JSON，导出内容包含流水、初始存款、预算和自定义分类
-- **防误操作**：删除记录、删除分类、恢复备份都有二次确认；恢复前先校验文件，选错文件不会动到现有账本
-- **细节**：深色模式、Android 12+ 动态取色、转屏不丢正在输入的内容
+- **按月预算**：每个月独立保存预算，本月超支时首页给出提醒
+- **分类管理**：内置常用分类，也可以自己添加；支持重命名、合并到其他分类和删除
+- **本地自动备份**：每天最多自动备份一次，保留最近 7 份；也可以随时手动备份
+- **备份恢复**：导出 / 恢复 JSON，内容包含流水、初始存款、逐月预算和自定义分类
+- **CSV 导出**：带 UTF-8 BOM，Excel、Numbers 可以直接打开
+- **删除撤销**：删除记录后可在提示条上点「撤销」找回
+- **WebDAV 网盘备份**：支持坚果云、Nextcloud 等，可测试连接、上传和从云端恢复
+- **防误操作**：删除记录、删除分类、恢复备份、云端覆盖都有确认；恢复前先校验文件，选错文件不会动到现有账本
+- **细节**：深色模式、葱绿玻璃主题、转屏不丢正在输入的内容、统一错误提示
 
 ## 截图
 
-仓库里暂未放截图（手机上的实拍会暴露真实账目）。如果要在 README 展示，建议先用测试数据截图，放到 `docs/screenshots/` 后再在这里引用。
+以下截图使用模拟器里的测试账本，不含真实账目。
+
+| 首页 | 设置 |
+| --- | --- |
+| ![首页](docs/screenshots/home-light.png) | ![设置](docs/screenshots/settings.png) |
+
+| 深色模式 | 统计 |
+| --- | --- |
+| ![深色模式](docs/screenshots/home-dark.png) | ![统计](docs/screenshots/stats.png) |
 
 ## 技术栈
 
@@ -27,11 +41,11 @@
 | 语言 | Kotlin |
 | UI | Jetpack Compose + Material 3 + Haze（Liquid Glass 背景模糊） |
 | 架构 | 单 Activity + ViewModel + StateFlow，Repository 负责数据访问 |
-| 存储 | `SQLiteOpenHelper` 手写 SQL（不依赖 Room 或任何第三方库） |
+| 存储 | `SQLiteOpenHelper` 手写 SQL，数据库版本 4（不依赖 Room 或任何第三方库） |
 | 构建 | AGP 8.7.3 / Kotlin 2.0.21 / Gradle 9.3 / JDK 17 |
 | 系统要求 | minSdk 26（Android 8.0），targetSdk 35 |
 
-依赖只有 AndroidX、Compose 和 Haze（纯本地绘制，不联网），**没有任何网络库**；`AndroidManifest.xml` 里也没有申请任何权限（连 `INTERNET` 都没有），所以它连偷偷联网的能力都不具备。
+核心功能只依赖 AndroidX、Compose 和 Haze。WebDAV 使用系统自带的 `HttpURLConnection`，没有引入第三方网络库；`INTERNET` 权限只用于用户主动配置的 WebDAV 备份，其余功能离线运行。
 
 ## 目录结构
 
@@ -39,11 +53,13 @@
 app/src/main/java/com/simplebook/
 ├── MainActivity.kt              # 入口，装配 ViewModel
 ├── data/
-│   ├── LedgerDbHelper.kt        # 建表 / 升级（records、categories、settings）
-│   ├── LedgerRepository.kt      # 增删改查、备份导出与校验导入
+│   ├── LedgerDbHelper.kt        # 建表 / 升级（records、categories、budgets、settings）
+│   ├── LedgerRepository.kt      # 增删改查、分类合并、备份与 CSV
+│   ├── BackupManager.kt         # 应用私有目录自动备份与轮换
+│   ├── WebDavClient.kt          # 极简 WebDAV 客户端
 │   └── Models.kt                # 数据实体与导入结果
 └── ui/
-    ├── LedgerViewModel.kt       # UI 状态计算（结余、月度统计、分组）
+    ├── LedgerViewModel.kt       # UI 状态、错误事件、撤销与云端同步
     ├── MainScreen.kt            # 底部导航 + 各弹窗编排
     ├── model/                   # UI 模型、分类图标与配色
     ├── screens/                 # 首页 / 统计 / 设置 / 记账弹窗
@@ -63,16 +79,20 @@ app/src/main/java/com/simplebook/
 ## 数据与备份
 
 - 数据库位置：`/data/data/com.xiaocong.app/databases/simple_ledger.db`
+- 自动备份位置：`/data/data/com.xiaocong.app/files/backups/`，文件名形如 `ledger-20261018-121319.json`，只保留最近 7 份
 - 备份是纯 JSON 文本，结构如下（金额一律以**分**为单位存储，避免浮点误差）：
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "initialBalanceCents": 10000000,
   "monthlyBudgetCents": 200000,
+  "budgets": {
+    "2026-10": 200000,
+    "2026-11": 250000
+  },
   "records": [
     {
-      "id": 1,
       "type": "EXPENSE",
       "amountCents": 1700,
       "category": "餐饮",
@@ -89,10 +109,21 @@ app/src/main/java/com/simplebook/
 ```
 
 - 恢复时会先完整校验（`records` 必须存在、每条记录的类型/金额/日期都要合法、文件不能是空数据），校验通过才写库，所以**选错文件不会清空账本**
-- 老版本导出的、没有 `categories` 字段的备份仍然可以恢复（会保留现有分类）
+- 老版本导出的、没有 `categories` 字段的备份仍然可以恢复（会保留现有分类）；没有 `budgets` 字段的旧备份会把其中的全局预算迁移到当前自然月
+- WebDAV 恢复前会自动再保存一份本机自动备份，降低云端文件异常带来的风险
+- WebDAV 账号密码保存在应用私有 `SharedPreferences` 中，未额外做硬件级加密，建议只使用网盘的「应用密码」，并优先填写 `https://` 地址
 - 注意：`AndroidManifest.xml` 里的 `allowBackup="true"` 意味着账本数据库可能被系统云备份带走，介意的话可以关掉
 
 ## 版本记录
+
+### v0.5.0
+
+- 配色重做：以真实小葱为灵感，改为深葱绿、翠绿、葱白与暖米黄体系，加入柔和渐变和绿色光晕，深浅色模式同步适配
+- 新增：按月独立预算、删除记录后的「撤销」、分类重命名与合并、CSV 导出
+- 新增：每天自动备份到应用私有目录（保留最近 7 份），以及可选的 WebDAV 网盘上传/恢复
+- 优化：统一失败提示；恢复备份、删除分类、云端覆盖都有二次确认；分类 id 与记录建立稳定关联
+- 修复：WebDAV 网络请求移到后台线程，避免阻塞界面
+- 修复：逐月预算现在会随 JSON 备份一起导出和恢复
 
 ### v0.4.0
 

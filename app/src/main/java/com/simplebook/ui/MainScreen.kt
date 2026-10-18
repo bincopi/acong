@@ -23,10 +23,15 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +61,7 @@ import com.simplebook.ui.screens.MonthlyBudgetDialog
 import com.simplebook.ui.screens.RecordSheet
 import com.simplebook.ui.screens.SettingsScreen
 import com.simplebook.ui.screens.StatsScreen
+import com.simplebook.ui.screens.WebDavDialog
 import com.simplebook.ui.theme.LiquidBackground
 import com.simplebook.ui.theme.LocalGlassHaze
 import dev.chrisbanes.haze.HazeState
@@ -121,6 +127,47 @@ fun MainScreen(viewModel: LedgerViewModel) {
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
     var showRestoreConfirm by rememberSaveable { mutableStateOf(false) }
+    var showWebDavDialog by rememberSaveable { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is UiEvent.Message -> snackbarHostState.showSnackbar(event.text)
+                is UiEvent.Deleted -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "已删除这笔记录",
+                        actionLabel = "撤销",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreRecord(event.entry)
+                    }
+                }
+            }
+        }
+    }
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportCsv { csv ->
+                if (csv == null) {
+                    Toast.makeText(context, "导出失败", Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(csv.toByteArray(Charsets.UTF_8))
+                        }
+                        Toast.makeText(context, "已导出 CSV", Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "导出失败：无法写入文件", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -251,8 +298,24 @@ fun MainScreen(viewModel: LedgerViewModel) {
         CategoryManageSheet(
             categories = uiState.expenseCategoryItems,
             onAdd = { name -> viewModel.addExpenseCategory(name) },
+            onRename = { id, name, callback -> viewModel.renameCategory(id, name, callback) },
+            onMerge = { source, target -> viewModel.mergeCategory(source, target) },
             onDelete = { id -> viewModel.deleteCategory(id) },
             onDismiss = { showCategoryManager = false }
+        )
+    }
+
+    if (showWebDavDialog) {
+        WebDavDialog(
+            initial = viewModel.currentWebDavConfig(),
+            onDismiss = { showWebDavDialog = false },
+            onSave = { config ->
+                viewModel.saveWebDavConfig(config)
+                showWebDavDialog = false
+            },
+            onTest = { config, callback -> viewModel.testWebDav(config, callback) },
+            onUpload = { config, callback -> viewModel.uploadToWebDav(config, callback) },
+            onDownload = { config, callback -> viewModel.downloadFromWebDav(config, callback) }
         )
     }
 
@@ -331,11 +394,16 @@ fun MainScreen(viewModel: LedgerViewModel) {
                         else -> SettingsScreen(
                             initialDepositText = uiState.initialBalanceText,
                             budgetText = uiState.budgetText,
+                            autoBackupText = uiState.autoBackupText,
+                            webDavConfigured = uiState.webDavConfigured,
                             onEditInitialDeposit = { showInitialDeposit = true },
                             onEditBudget = { showBudgetDialog = true },
                             onManageCategories = { showCategoryManager = true },
                             onBackup = { backupLauncher.launch("scallionbook-backup.json") },
                             onRestore = { showRestoreConfirm = true },
+                            onBackupNow = { viewModel.backupNow() },
+                            onExportCsv = { csvLauncher.launch("一把小葱-记账明细.csv") },
+                            onWebDav = { showWebDavDialog = true },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -351,6 +419,15 @@ fun MainScreen(viewModel: LedgerViewModel) {
                     .padding(horizontal = 26.dp)
                     .padding(bottom = 10.dp)
             )
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 92.dp)
+            )
         }
     }
 }
@@ -365,7 +442,7 @@ private fun GlassNavBar(
     val dark = isSystemInDarkTheme()
     val hazeState = LocalGlassHaze.current
     val shape = RoundedCornerShape(32.dp)
-    val fill = if (dark) Color(0xFF2C2C2E).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.62f)
+    val fill = if (dark) Color(0xFF13251B).copy(alpha = 0.66f) else Color.White.copy(alpha = 0.66f)
     val glass = if (hazeState != null) {
         Modifier.hazeChild(
             state = hazeState,
