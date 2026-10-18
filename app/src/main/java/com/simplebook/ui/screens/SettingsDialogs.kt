@@ -405,7 +405,7 @@ fun WebDavDialog(
     var user by rememberSaveable { mutableStateOf(initial?.username.orEmpty()) }
     var password by rememberSaveable { mutableStateOf(initial?.password.orEmpty()) }
     var remotePath by rememberSaveable {
-        mutableStateOf(initial?.remotePath ?: "xiaocong/ledger-backup.json")
+        mutableStateOf(initial?.remotePath ?: "ledger-backup.json")
     }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -421,7 +421,7 @@ fun WebDavDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "坚果云：服务器填 https://dav.jianguoyun.com/dav/，密码用「应用密码」。",
+                    text = "坚果云：服务器填 https://dav.jianguoyun.com/dav/，密码用「应用密码」。远程路径可只填文件名；使用子目录时请先在网盘创建文件夹。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

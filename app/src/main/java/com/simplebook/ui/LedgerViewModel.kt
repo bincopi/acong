@@ -62,6 +62,7 @@ data class LedgerUiState(
     val statsExpenseCategories: List<CategoryStat> = emptyList(),
     val statsIncomeCategories: List<CategoryStat> = emptyList(),
     val autoBackupText: String = "未备份",
+    val autoBackupDirText: String = "",
     val webDavConfigured: Boolean = false
 )
 
@@ -291,7 +292,7 @@ class LedgerViewModel(
             serverUrl = prefs.getString("server", "").orEmpty(),
             username = prefs.getString("user", "").orEmpty(),
             password = prefs.getString("password", "").orEmpty(),
-            remotePath = prefs.getString("path", "xiaocong/ledger-backup.json").orEmpty()
+            remotePath = prefs.getString("path", "ledger-backup.json").orEmpty()
         ).takeIf { it.isValid }
     }
 
@@ -300,7 +301,7 @@ class LedgerViewModel(
             .putString("server", config.serverUrl.trim())
             .putString("user", config.username.trim())
             .putString("password", config.password)
-            .putString("path", config.remotePath.trim().ifBlank { "xiaocong/ledger-backup.json" })
+            .putString("path", config.remotePath.trim().ifBlank { "ledger-backup.json" })
             .apply()
         _uiState.value = _uiState.value.copy(webDavConfigured = config.isValid)
     }
@@ -443,6 +444,7 @@ class LedgerViewModel(
                 totalCents = monthIncomeTotal
             ),
             autoBackupText = backupSummary(),
+            autoBackupDirText = BackupManager.backupDirPath(appContext),
             webDavConfigured = currentWebDavConfig() != null
         )
     }

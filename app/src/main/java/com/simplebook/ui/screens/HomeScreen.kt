@@ -248,7 +248,8 @@ private fun MonthExpenseCard(monthExpenseText: String, modifier: Modifier = Modi
     GlassPanel(
         modifier = modifier,
         shape = RoundedCornerShape(30.dp),
-        tint = AppColors.LeafDeep,
+        tint = AppColors.Leaf,
+        tintEnd = AppColors.LeafJade,
         strongTint = true,
         contentColor = Color.White,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp)
@@ -339,7 +340,7 @@ private fun EntryRow(
     val isExpense = entry.type == RecordType.EXPENSE
     val color = categoryColor(entry.category)
     val emoji = categoryEmoji(entry.category, entry.type)
-    val typeColor = if (isExpense) color else Color(0xFF2E7D32)
+    val typeColor = if (isExpense) color else MaterialTheme.colorScheme.primary
 
     Row(
         modifier = Modifier
@@ -380,7 +381,7 @@ private fun EntryRow(
             color = if (isExpense) {
                 MaterialTheme.colorScheme.onSurface
             } else {
-                Color(0xFF2E7D32)
+                MaterialTheme.colorScheme.primary
             },
             textAlign = TextAlign.End
         )

@@ -28,6 +28,7 @@ fun SettingsScreen(
     initialDepositText: String,
     budgetText: String,
     autoBackupText: String,
+    autoBackupDirText: String,
     webDavConfigured: Boolean,
     onEditInitialDeposit: () -> Unit,
     onEditBudget: () -> Unit,
@@ -104,6 +105,15 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
                 SettingRow(
+                    title = "自动备份目录",
+                    subtitle = autoBackupDirText,
+                    hint = "应用私有"
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                SettingRow(
                     title = "导出备份",
                     subtitle = "保存为 JSON 文件",
                     hint = "导出",
@@ -158,7 +168,7 @@ fun SettingsScreen(
             SettingsCard {
                 SettingRow(
                     title = "关于",
-                    subtitle = "一把小葱 v0.5.0 · 本地离线版\n自豪的由葱油饼用AI开发完成！",
+                    subtitle = "一把小葱 v0.5.1 · 葱绿玻璃版\n自豪的由葱油饼用AI开发完成！",
                     hint = ""
                 )
             }
@@ -234,6 +244,7 @@ private fun SettingsScreenPreview() {
             initialDepositText = "0.00",
             budgetText = "未设置",
             autoBackupText = "未备份",
+            autoBackupDirText = "/data/user/0/com.xiaocong.app/files/backups",
             webDavConfigured = false,
             onEditInitialDeposit = {},
             onEditBudget = {},

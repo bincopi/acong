@@ -18,69 +18,73 @@ import androidx.core.view.WindowCompat
  * 叶尖的深绿、叶身的翠绿、葱白的乳白，以及根须的一点米黄。
  */
 object AppColors {
-    /** 叶尖深绿，用于文字和重色块 */
-    val LeafDeep = Color(0xFF12351F)
-    /** 主色：葱叶的翠绿 */
-    val Leaf = Color(0xFF2E7D4F)
-    /** 嫩叶的亮绿，用于强调和图表 */
-    val LeafLight = Color(0xFF6FBF8B)
-    /** 被光透过的浅绿，用于容器底色 */
-    val LeafMist = Color(0xFFDCEFE0)
+    /** 墨绿，用于正文和深色文字 */
+    val LeafDeep = Color(0xFF092A1A)
+    /** 主卡的深玉色 */
+    val Leaf = Color(0xFF0D4A30)
+    /** 主卡渐变的另一端，透亮的翡翠绿 */
+    val LeafJade = Color(0xFF168454)
+    /** 鲜艳但不过分荧光的葱叶绿 */
+    val LeafLight = Color(0xFF55C77F)
+    /** 被光透过的薄荷绿，用于容器和填充 */
+    val LeafMist = Color(0xFFDDF6E7)
     /** 葱白 */
-    val ScallionWhite = Color(0xFFFBFDF9)
-    /** 根须的暖米黄 */
-    val RootCream = Color(0xFFF1EAD7)
+    val ScallionWhite = Color(0xFFFDFEFB)
+    /** 根须的暖米白 */
+    val RootCream = Color(0xFFF7EEDB)
+    /** 少量金色点缀，提升精致感 */
+    val Gold = Color(0xFFC6A45D)
     /** 陶土红，用于错误/超支 */
-    val Clay = Color(0xFFC4553B)
-    val ClayDark = Color(0xFFF08C74)
+    val Clay = Color(0xFFC65A43)
+    val ClayDark = Color(0xFFF39A84)
 }
 
 private val LightColors = lightColorScheme(
-    primary = AppColors.Leaf,
+    primary = Color(0xFF147A4B),
     onPrimary = Color.White,
-    primaryContainer = AppColors.LeafMist,
-    onPrimaryContainer = Color(0xFF0C2A18),
-    secondary = Color(0xFF4E9A6A),
+    primaryContainer = Color(0xFFE1F7E9),
+    onPrimaryContainer = Color(0xFF07301D),
+    secondary = Color(0xFF3E9C68),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE6F4EA),
-    onSecondaryContainer = Color(0xFF0C2A18),
-    tertiary = Color(0xFF8A9E72),
+    secondaryContainer = Color(0xFFEAF8EF),
+    onSecondaryContainer = Color(0xFF07301D),
+    tertiary = AppColors.Gold,
     error = AppColors.Clay,
     onError = Color.White,
-    errorContainer = Color(0xFFFBE6E0),
+    errorContainer = Color(0xFFFCE9E4),
     onErrorContainer = Color(0xFF4A160C),
-    background = Color(0xFFF7FAF5),
+    background = Color(0xFFFBFFF9),
     onBackground = AppColors.LeafDeep,
-    surface = Color(0xFFFFFFFF),
+    surface = Color(0xFFFDFFFC),
     onSurface = AppColors.LeafDeep,
-    surfaceVariant = Color(0xFFE8F0E6),
-    onSurfaceVariant = Color(0xFF5C6B60),
-    outline = Color(0xFFC3D2C5),
-    outlineVariant = Color(0xFFDCE7DD)
+    surfaceVariant = Color(0xFFEDF8F0),
+    onSurfaceVariant = Color(0xFF61766A),
+    outline = Color(0xFFC6DCCC),
+    outlineVariant = Color(0xFFE1EEE4)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8FD6A6),
-    onPrimary = Color(0xFF0B2016),
-    primaryContainer = Color(0xFF1E4530),
-    onPrimaryContainer = Color(0xFFC8EDD5),
-    secondary = Color(0xFF6FBF8B),
-    onSecondary = Color(0xFF0B2016),
-    secondaryContainer = Color(0xFF173828),
-    onSecondaryContainer = Color(0xFFC8EDD5),
-    tertiary = Color(0xFFB8C99B),
+    primary = Color(0xFF89E5AB),
+    onPrimary = Color(0xFF052414),
+    primaryContainer = Color(0xFF12462B),
+    onPrimaryContainer = Color(0xFFD4FAE1),
+    secondary = Color(0xFF62C98A),
+    onSecondary = Color(0xFF052414),
+    secondaryContainer = Color(0xFF0F3822),
+    onSecondaryContainer = Color(0xFFD4FAE1),
+    tertiary = Color(0xFFE1C37B),
     error = AppColors.ClayDark,
-    onError = Color.White,
+    onError = Color(0xFF2D0700),
     errorContainer = Color(0xFF4A1C12),
     onErrorContainer = Color(0xFFFBD9CF),
-    background = Color(0xFF08130D),
-    onBackground = Color(0xFFE8F2EA),
-    surface = Color(0xFF101E16),
-    onSurface = Color(0xFFE8F2EA),
-    surfaceVariant = Color(0xFF1B2A21),
-    onSurfaceVariant = Color(0xFFA6B8AB),
-    outline = Color(0xFF33463A),
-    outlineVariant = Color(0xFF1F2E25)
+    background = Color(0xFF05130C),
+    onBackground = Color(0xFFEDF9F1),
+    surface = Color(0xFF0A1F14),
+    onSurface = Color(0xFFEDF9F1),
+    surfaceVariant = Color(0xFF153024),
+    onSurfaceVariant = Color(0xFFACC1B3),
+    outline = Color(0xFF34533F),
+    outlineVariant = Color(0xFF1C3627)
 )
 
 @Composable

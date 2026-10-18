@@ -422,14 +422,14 @@ private fun PieLegendRow(color: Color, stat: CategoryStat) {
 }
 
 private val pieColors = listOf(
-    Color(0xFFE57373),
-    Color(0xFF64B5F6),
-    Color(0xFFFFB74D),
-    Color(0xFF81C784),
-    Color(0xFFBA68C8),
-    Color(0xFF4DB6AC),
-    Color(0xFFF06292),
-    Color(0xFFA1887F)
+    Color(0xFF2F7D5B),
+    Color(0xFFC9705C),
+    Color(0xFFC9A24E),
+    Color(0xFF6F94A8),
+    Color(0xFF8E7BA8),
+    Color(0xFF4E9C93),
+    Color(0xFFB97F92),
+    Color(0xFF8A9C91)
 )
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 800)

@@ -395,6 +395,7 @@ fun MainScreen(viewModel: LedgerViewModel) {
                             initialDepositText = uiState.initialBalanceText,
                             budgetText = uiState.budgetText,
                             autoBackupText = uiState.autoBackupText,
+                            autoBackupDirText = uiState.autoBackupDirText,
                             webDavConfigured = uiState.webDavConfigured,
                             onEditInitialDeposit = { showInitialDeposit = true },
                             onEditBudget = { showBudgetDialog = true },

@@ -26,17 +26,17 @@ fun categoryEmoji(name: String, type: RecordType = RecordType.EXPENSE): String {
 
 fun categoryColor(name: String): Color {
     return when (name) {
-        "餐饮" -> Color(0xFFE57373)
-        "交通" -> Color(0xFF64B5F6)
-        "购物" -> Color(0xFFFFB74D)
-        "居住" -> Color(0xFF81C784)
-        "娱乐" -> Color(0xFFBA68C8)
-        "医疗" -> Color(0xFFF06292)
-        "教育" -> Color(0xFF4DB6AC)
-        "工资" -> Color(0xFF2E7D32)
-        "奖金" -> Color(0xFFFFB74D)
-        "理财" -> Color(0xFF64B5F6)
-        "红包" -> Color(0xFFE57373)
-        else -> Color(0xFF90A4AE)
+        "餐饮" -> Color(0xFFC9705C)
+        "交通" -> Color(0xFF6F94A8)
+        "购物" -> Color(0xFFC9A24E)
+        "居住" -> Color(0xFF4F8A6A)
+        "娱乐" -> Color(0xFF8E7BA8)
+        "医疗" -> Color(0xFFB97F92)
+        "教育" -> Color(0xFF4E9C93)
+        "工资" -> Color(0xFF2F7D5B)
+        "奖金" -> Color(0xFFC9A24E)
+        "理财" -> Color(0xFF6F94A8)
+        "红包" -> Color(0xFFC9705C)
+        else -> Color(0xFF8A9C91)
     }
 }

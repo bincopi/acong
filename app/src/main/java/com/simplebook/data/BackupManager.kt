@@ -16,6 +16,8 @@ object BackupManager {
 
     fun backupDir(context: Context): File = File(context.filesDir, DIR_NAME).apply { mkdirs() }
 
+    fun backupDirPath(context: Context): String = File(context.filesDir, DIR_NAME).absolutePath
+
     fun listBackups(context: Context): List<File> =
         backupDir(context)
             .listFiles { file -> file.isFile && file.name.endsWith(".json") }
