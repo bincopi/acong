@@ -238,7 +238,8 @@ private fun MonthExpenseCard(
     modifier: Modifier = Modifier
 ) {
     GlassPanel(
-        modifier = modifier,
+        // 整张卡片可点：只把 clickable 挂在金额文字上时，点击区域太小，用户点了没反应
+        modifier = modifier.clickable { onToggleAmounts() },
         shape = RoundedCornerShape(30.dp),
         tint = AppColors.Leaf,
         tintEnd = AppColors.LeafJade,
@@ -256,8 +257,7 @@ private fun MonthExpenseCard(
             text = if (amountsHidden) "¥ ****" else "¥ $monthExpenseText",
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.clickable { onToggleAmounts() }
+            color = Color.White
         )
         Spacer(Modifier.height(6.dp))
         Text(
