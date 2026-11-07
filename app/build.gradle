@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace 'com.simplebook'
+    namespace 'com.acong.app'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.xiaocong.app'
+        applicationId 'com.acong.app'
         minSdk 26
         targetSdk 35
         versionCode 16

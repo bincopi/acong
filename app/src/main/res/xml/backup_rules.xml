@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 及以下的 Auto Backup 规则。
+  账本数据库允许被系统云备份带走（与 allowBackup="true" 的既有行为一致），
+  但 shared_prefs 里存着 WebDAV 的服务器地址、账号和应用密码，不能上传。
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="webdav.xml" />
+</full-backup-content>

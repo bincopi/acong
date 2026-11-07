@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 的备份规则。
+  与 Android 11 及以下保持一致：账本数据库可被系统备份，
+  但 WebDAV 的账号密码（shared_prefs/webdav.xml）不进入云备份。
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="webdav.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="webdav.xml" />
+    </device-transfer>
+</data-extraction-rules>

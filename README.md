@@ -1,4 +1,4 @@
-# 一把小葱
+# 啊葱
 
 一个**离线优先**的 Android 本地记账 App：不用注册，日常记账不需要联网，账本默认只存在手机本地的 SQLite 里。兼容早期多账户数据，界面以合计余额为主，普通记账不需要选择银行卡。需要转移数据时可以导出/恢复 JSON，也可以按需配置 WebDAV 网盘备份。
 
@@ -51,7 +51,7 @@
 ## 目录结构
 
 ```
-app/src/main/java/com/simplebook/
+app/src/main/java/com/acong/app/
 ├── MainActivity.kt              # 入口，装配 ViewModel
 ├── data/
 │   ├── LedgerDbHelper.kt        # 建表 / 升级（records、accounts、categories、budgets、settings）
@@ -79,8 +79,8 @@ app/src/main/java/com/simplebook/
 
 ## 数据与备份
 
-- 数据库位置：`/data/data/com.xiaocong.app/databases/simple_ledger.db`
-- 自动备份位置：`/data/data/com.xiaocong.app/files/backups/`，文件名形如 `ledger-20261018-121319.json`，只保留最近 7 份
+- 数据库位置：`/data/data/com.acong.app/databases/simple_ledger.db`
+- 自动备份位置：`/data/data/com.acong.app/files/backups/`，文件名形如 `ledger-20261018-121319.json`，只保留最近 7 份
 - 备份是纯 JSON 文本，结构如下（金额一律以**分**为单位存储，避免浮点误差）：
 
 ```json
@@ -128,6 +128,14 @@ app/src/main/java/com/simplebook/
 - 底栏改为五个等宽入口：首页、统计、记一笔、余额、设置
 - `+` 固定在屏幕正中央，底部菜单左右对称
 - 底部“余额”入口可直接打开总余额校准
+- 包名（applicationId / namespace）统一为 `com.acong.app`，应用名改为「啊葱」
+- **换包名等同于新应用**：旧版数据不会自动迁移。升级前请先在旧版「设置 → 导出备份」保存 JSON，
+  安装新版后用「恢复备份」导入；WebDAV 配置不包含在备份里，需要重新填写
+- 修复：数据库 v7 校准迁移条件写宽，从 v0.5.x/v0.6.x 直接升级会抹掉全部历史流水的影响
+- 修复：数据库 v1/v2 升级时在 `category_id` 列创建之前就建索引，会导致启动崩溃
+- 修复：重命名分类时没有更新 `category_id` 为空的历史记录，统计里同一分类会裂成两项
+- 修复：恢复备份时转账的转入账户可能为空，导致总余额凭空少一笔（现在会拒绝这类备份）
+- 修复：只带 `records` 字段的非法 JSON 能通过校验并清空账本
 
 ### v0.8.0
 
