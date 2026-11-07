@@ -38,18 +38,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.simplebook.ui.model.RecordType
 import com.simplebook.ui.theme.GlassPrimaryButton
-import java.math.BigDecimal
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.TextStyle
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordSheet(
     initialType: RecordType,
+    initialAccountId: Long,
     expenseCategories: List<String>,
     incomeCategories: List<String>,
     initialAmountText: String = "",
@@ -57,7 +51,14 @@ fun RecordSheet(
     initialCategory: String? = null,
     initialTimestamp: Long? = null,
     title: String = "记一笔",
-    onSave: (type: RecordType, amountCents: Long, category: String, note: String, occurredAt: Long) -> Unit,
+    onSave: (
+        type: RecordType,
+        accountId: Long,
+        amountCents: Long,
+        category: String,
+        note: String,
+        occurredAt: Long
+    ) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -66,6 +67,7 @@ fun RecordSheet(
     var type by rememberSaveable { mutableStateOf(initialType) }
     var amount by rememberSaveable { mutableStateOf(initialAmountText) }
     var note by rememberSaveable { mutableStateOf(initialNote) }
+    val accountId = initialAccountId
     var selectedDateMillis by rememberSaveable {
         mutableStateOf(initialTimestamp ?: System.currentTimeMillis())
     }
@@ -172,7 +174,7 @@ fun RecordSheet(
             // 只读输入框会自己吃掉点击事件，套一层透明点击区才能点开日期选择
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
-                    value = formatDate(selectedDateMillis),
+                    value = formatEntryDate(selectedDateMillis),
                     onValueChange = {},
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("日期") },
@@ -200,15 +202,15 @@ fun RecordSheet(
             GlassPrimaryButton(
                 onClick = {
                     val cents = amountCents
-                    if (cents != null && cents > 0L) {
-                        onSave(type, cents, category, note, selectedDateMillis)
+                    if (cents != null && cents > 0L && accountId > 0L) {
+                        onSave(type, accountId, cents, category, note, selectedDateMillis)
                         onDismiss()
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 24.dp),
-                enabled = amountCents != null && amountCents > 0L
+                enabled = amountCents != null && amountCents > 0L && accountId > 0L
             ) {
                 Text("保存")
             }
@@ -219,7 +221,7 @@ fun RecordSheet(
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = toPickerMillis(selectedDateMillis)
+            initialSelectedDateMillis = toDatePickerMillis(selectedDateMillis)
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -227,7 +229,7 @@ fun RecordSheet(
                 TextButton(
                     onClick = {
                         datePickerState.selectedDateMillis?.let {
-                            selectedDateMillis = fromPickerMillis(it)
+                            selectedDateMillis = fromDatePickerMillis(it)
                         }
                         showDatePicker = false
                     }
@@ -243,49 +245,5 @@ fun RecordSheet(
         ) {
             DatePicker(state = datePickerState)
         }
-    }
-}
-
-private fun formatDate(millis: Long): String {
-    val zone = ZoneId.systemDefault()
-    val date = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
-    val today = LocalDate.now(zone)
-    val weekday = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.CHINA)
-    val datePart = "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
-    return if (date == today) {
-        "今天 · $weekday"
-    } else {
-        "$datePart $weekday"
-    }
-}
-
-/**
- * 日期选择器里的日期是「所选日期的 UTC 零点」时间戳，直接当记账时间存，
- * 在 UTC 负偏移时区会差一天，所以这里做两次换算。
- */
-private fun toPickerMillis(localMillis: Long): Long {
-    val date = Instant.ofEpochMilli(localMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    return date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-}
-
-private fun fromPickerMillis(pickerMillis: Long): Long {
-    val date = Instant.ofEpochMilli(pickerMillis).atZone(ZoneOffset.UTC).toLocalDate()
-    return date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-}
-
-private fun parseAmountToCents(text: String): Long? {
-    val clean = text.replace(",", "").replace("¥", "").trim()
-    if (clean.isEmpty()) return null
-    return try {
-        val decimal = BigDecimal(clean)
-        if (decimal < BigDecimal.ZERO) {
-            null
-        } else {
-            decimal.movePointRight(2).longValueExact()
-        }
-    } catch (_: ArithmeticException) {
-        null
-    } catch (_: NumberFormatException) {
-        null
     }
 }

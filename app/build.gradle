@@ -12,8 +12,8 @@ android {
         applicationId 'com.xiaocong.app'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '0.5.1'
+        versionCode 16
+        versionName '0.8.1'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         vectorDrawables {
@@ -42,6 +42,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     packaging {
@@ -65,4 +66,6 @@ dependencies {
 
     // Liquid Glass：真正的背景模糊（Android 12+ 用 RenderEffect，低版本自动降级）
     implementation 'dev.chrisbanes.haze:haze:0.7.3'
+
+    testImplementation 'junit:junit:4.13.2'
 }

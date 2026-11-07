@@ -50,7 +50,6 @@ fun StatsScreen(
     expenseStats: List<CategoryStat>,
     incomeStats: List<CategoryStat>,
     balanceText: String,
-    initialBalanceText: String,
     dailyAverageText: String,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -60,7 +59,7 @@ fun StatsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 132.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -76,13 +75,17 @@ fun StatsScreen(
                     TextButton(onClick = onPreviousMonth) {
                         Text("‹", style = MaterialTheme.typography.headlineSmall)
                     }
-                    Text(
-                        text = monthLabel,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = monthLabel,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     TextButton(onClick = onNextMonth) {
                         Text("›", style = MaterialTheme.typography.headlineSmall)
                     }
@@ -100,7 +103,6 @@ fun StatsScreen(
         item {
             BalanceSection(
                 balanceText = balanceText,
-                initialBalanceText = initialBalanceText,
                 showAmount = showAmount,
                 onToggleShow = { showAmount = !showAmount }
             )
@@ -201,7 +203,6 @@ private fun DailySummaryCard(
 @Composable
 private fun BalanceSection(
     balanceText: String,
-    initialBalanceText: String,
     showAmount: Boolean,
     onToggleShow: () -> Unit
 ) {
@@ -237,21 +238,9 @@ private fun BalanceSection(
             )
 
             BalanceRow(
-                label = "初始存款",
-                amountText = if (showAmount) "¥ $initialBalanceText" else "¥ ****"
-            )
-            Spacer(Modifier.height(8.dp))
-            BalanceRow(
-                label = "当前结余",
+                label = "全部账户",
                 amountText = if (showAmount) "¥ $balanceText" else "¥ ****",
                 amountColor = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = "当前结余 = 初始存款 + 总收入 - 总支出",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp)
             )
     }
 }
@@ -443,7 +432,6 @@ private fun StatsScreenPreview() {
             expenseStats = emptyList(),
             incomeStats = emptyList(),
             balanceText = "0.00",
-            initialBalanceText = "0.00",
             dailyAverageText = "0.00",
             onPreviousMonth = {},
             onNextMonth = {}

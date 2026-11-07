@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.simplebook.ui.formatCents
 import com.simplebook.ui.model.DayGroup
 import com.simplebook.ui.model.RecordType
 import com.simplebook.ui.model.UiEntry
@@ -50,8 +51,6 @@ import com.simplebook.ui.model.categoryEmoji
 import com.simplebook.ui.theme.AppTheme
 import com.simplebook.ui.theme.AppColors
 import com.simplebook.ui.theme.GlassPanel
-import com.simplebook.ui.theme.GlassPrimaryButton
-import com.simplebook.ui.theme.GlassSecondaryButton
 
 @Composable
 fun HomeScreen(
@@ -59,7 +58,6 @@ fun HomeScreen(
     isOverBudget: Boolean,
     budgetText: String,
     dayGroups: List<DayGroup>,
-    onRecordClick: (RecordType) -> Unit,
     onEntryClick: (UiEntry) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -77,7 +75,9 @@ fun HomeScreen(
                 val matched = group.entries.filter { entry ->
                     entry.category.contains(q, ignoreCase = true) ||
                         entry.note.contains(q, ignoreCase = true) ||
-                        entry.amountText.contains(q, ignoreCase = true)
+                        entry.amountText.contains(q, ignoreCase = true) ||
+                        entry.accountName.contains(q, ignoreCase = true) ||
+                        entry.destinationAccountName.contains(q, ignoreCase = true)
                 }
                 if (matched.isEmpty()) null else group.copy(entries = matched)
             }
@@ -96,9 +96,15 @@ fun HomeScreen(
             text = {
                 Text(
                     text = buildString {
-                        append(if (target.type == RecordType.EXPENSE) "支出" else "收入")
+                        append(target.type.label)
                         append(" · ").append(target.category)
-                        append(" · ¥").append(target.amountText)
+                        append(" · ¥").append(target.amountText.removePrefix("-"))
+                        if (target.accountName.isNotBlank()) {
+                            append("\n账户：").append(target.accountName)
+                        }
+                        if (target.destinationAccountName.isNotBlank()) {
+                            append(" → ").append(target.destinationAccountName)
+                        }
                         if (target.note.isNotBlank()) {
                             append("\n备注：").append(target.note)
                         }
@@ -126,7 +132,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 132.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -139,30 +145,6 @@ fun HomeScreen(
         if (isOverBudget) {
             item {
                 BudgetWarningCard(budgetText = budgetText)
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                GlassPrimaryButton(
-                    onClick = { onRecordClick(RecordType.EXPENSE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                ) {
-                    Text("记支出", fontWeight = FontWeight.SemiBold)
-                }
-                GlassSecondaryButton(
-                    onClick = { onRecordClick(RecordType.INCOME) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                ) {
-                    Text("记收入", fontWeight = FontWeight.SemiBold)
-                }
             }
         }
 
@@ -244,7 +226,10 @@ private fun BudgetWarningCard(budgetText: String) {
     }
 }
 @Composable
-private fun MonthExpenseCard(monthExpenseText: String, modifier: Modifier = Modifier) {
+private fun MonthExpenseCard(
+    monthExpenseText: String,
+    modifier: Modifier = Modifier
+) {
     GlassPanel(
         modifier = modifier,
         shape = RoundedCornerShape(30.dp),
@@ -338,14 +323,29 @@ private fun EntryRow(
     onDeleteClick: (UiEntry) -> Unit
 ) {
     val isExpense = entry.type == RecordType.EXPENSE
+    val isTransfer = entry.type == RecordType.TRANSFER
+    val isAdjustment = entry.type == RecordType.BALANCE_ADJUSTMENT
     val color = categoryColor(entry.category)
-    val emoji = categoryEmoji(entry.category, entry.type)
-    val typeColor = if (isExpense) color else MaterialTheme.colorScheme.primary
+    val emoji = when {
+        isTransfer -> "⇄"
+        isAdjustment -> "±"
+        else -> categoryEmoji(entry.category, entry.type)
+    }
+    val typeColor = when {
+        isTransfer || isAdjustment -> MaterialTheme.colorScheme.onSurfaceVariant
+        isExpense -> color
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val title = when {
+        isTransfer -> "转账"
+        isAdjustment -> "余额调整"
+        else -> entry.category
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onEntryClick(entry) }
+            .clickable(enabled = !isAdjustment) { onEntryClick(entry) }
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -362,12 +362,20 @@ private fun EntryRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = entry.category,
+                text = title,
                 style = MaterialTheme.typography.bodyLarge
             )
-            if (entry.note.isNotBlank()) {
+            val detail = listOfNotNull(
+                entry.note.takeIf { it.isNotBlank() },
+                if (isTransfer && entry.accountName.isNotBlank()) {
+                    "${entry.accountName} → ${entry.destinationAccountName}"
+                } else {
+                    null
+                }
+            ).joinToString(" · ")
+            if (detail.isNotBlank()) {
                 Text(
-                    text = entry.note,
+                    text = detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -375,13 +383,19 @@ private fun EntryRow(
         }
 
         Text(
-            text = if (isExpense) "-¥${entry.amountText}" else "+¥${entry.amountText}",
+            text = when {
+                isExpense -> "-¥${entry.amountText}"
+                entry.type == RecordType.INCOME -> "+¥${entry.amountText}"
+                isTransfer -> "¥${entry.amountText}"
+                entry.amountCents < 0L -> "-¥${entry.amountText.removePrefix("-")}"
+                else -> "+¥${entry.amountText}"
+            },
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
-            color = if (isExpense) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.primary
+            color = when {
+                isExpense -> MaterialTheme.colorScheme.onSurface
+                entry.type == RecordType.INCOME -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
             textAlign = TextAlign.End
         )
@@ -399,24 +413,21 @@ private fun EntryRow(
 }
 
 private fun dayTotalText(entries: List<UiEntry>): String {
-    val expense = entries.filter { it.type == RecordType.EXPENSE }.sumOf { parseAmount(it.amountText) }
-    val income = entries.filter { it.type == RecordType.INCOME }.sumOf { parseAmount(it.amountText) }
+    val expenseCents = entries
+        .filter { it.type == RecordType.EXPENSE }
+        .sumOf { it.amountCents }
+    val incomeCents = entries
+        .filter { it.type == RecordType.INCOME }
+        .sumOf { it.amountCents }
     val parts = mutableListOf<String>()
-    if (expense > 0) parts += "支出 ¥${formatTotal(expense)}"
-    if (income > 0) parts += "收入 ¥${formatTotal(income)}"
+    if (expenseCents > 0L) parts += "支出 ¥${formatTotalCents(expenseCents)}"
+    if (incomeCents > 0L) parts += "收入 ¥${formatTotalCents(incomeCents)}"
     return parts.joinToString(" · ")
 }
 
-private fun parseAmount(text: String): Double {
-    return text.replace(",", "").toDoubleOrNull() ?: 0.0
-}
-
-private fun formatTotal(value: Double): String {
-    return if (value == value.toLong().toDouble()) {
-        value.toLong().toString()
-    } else {
-        "%.2f".format(value)
-    }
+private fun formatTotalCents(cents: Long): String {
+    val text = formatCents(cents)
+    return if (text.endsWith(".00")) text.dropLast(3) else text
 }
 
 private val previewDayGroups = listOf(
@@ -426,11 +437,14 @@ private val previewDayGroups = listOf(
         entries = listOf(
             UiEntry(
                 id = 1,
+                accountId = 1,
                 type = RecordType.EXPENSE,
+                amountCents = 3500L,
                 amountText = "35.00",
                 category = "餐饮",
                 note = "午饭",
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                accountName = "日常卡"
             )
         )
     )
@@ -445,7 +459,6 @@ private fun HomeScreenPreview() {
             isOverBudget = false,
             budgetText = "0.00",
             dayGroups = previewDayGroups,
-            onRecordClick = {},
             onEntryClick = {},
             onDeleteEntry = {}
         )

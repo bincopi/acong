@@ -3,24 +3,27 @@ package com.simplebook.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -43,9 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -56,11 +58,12 @@ import com.simplebook.ui.model.RecordType
 import com.simplebook.ui.model.UiEntry
 import com.simplebook.ui.screens.CategoryManageSheet
 import com.simplebook.ui.screens.HomeScreen
-import com.simplebook.ui.screens.InitialDepositDialog
 import com.simplebook.ui.screens.MonthlyBudgetDialog
 import com.simplebook.ui.screens.RecordSheet
 import com.simplebook.ui.screens.SettingsScreen
 import com.simplebook.ui.screens.StatsScreen
+import com.simplebook.ui.screens.TotalBalanceDialog
+import com.simplebook.ui.screens.TransferSheet
 import com.simplebook.ui.screens.WebDavDialog
 import com.simplebook.ui.theme.LiquidBackground
 import com.simplebook.ui.theme.LocalGlassHaze
@@ -76,7 +79,7 @@ private data class BottomItem(
 
 private val bottomItems = listOf(
     BottomItem("首页", Icons.Filled.Home),
-    BottomItem("统计", Icons.Filled.List),
+    BottomItem("统计", Icons.AutoMirrored.Filled.List),
     BottomItem("设置", Icons.Filled.Settings)
 )
 
@@ -86,30 +89,45 @@ private val uiEntrySaver: Saver<UiEntry?, Any> = Saver(
         entry?.let {
             arrayListOf<Any>(
                 it.id,
+                it.accountId,
+                it.destinationAccountId,
                 it.type.name,
+                it.amountCents,
                 it.amountText,
                 it.category,
                 it.note,
-                it.timestamp
+                it.timestamp,
+                it.accountName,
+                it.destinationAccountName
             )
         }
     },
     restore = { saved ->
         val values = saved as? List<*> ?: return@Saver null
         val id = values.getOrNull(0) as? Long ?: return@Saver null
-        val typeName = values.getOrNull(1) as? String ?: return@Saver null
-        val amountText = values.getOrNull(2) as? String ?: return@Saver null
-        val category = values.getOrNull(3) as? String ?: return@Saver null
-        val note = values.getOrNull(4) as? String ?: return@Saver null
-        val timestamp = values.getOrNull(5) as? Long ?: return@Saver null
+        val accountId = values.getOrNull(1) as? Long ?: return@Saver null
+        val destinationAccountId = values.getOrNull(2) as? Long ?: 0L
+        val typeName = values.getOrNull(3) as? String ?: return@Saver null
+        val amountCents = values.getOrNull(4) as? Long ?: return@Saver null
+        val amountText = values.getOrNull(5) as? String ?: return@Saver null
+        val category = values.getOrNull(6) as? String ?: return@Saver null
+        val note = values.getOrNull(7) as? String ?: return@Saver null
+        val timestamp = values.getOrNull(8) as? Long ?: return@Saver null
+        val accountName = values.getOrNull(9) as? String ?: return@Saver null
+        val destinationAccountName = values.getOrNull(10) as? String ?: return@Saver null
         UiEntry(
             id = id,
+            accountId = accountId,
+            destinationAccountId = destinationAccountId,
             type = runCatching { RecordType.valueOf(typeName) }.getOrNull()
                 ?: return@Saver null,
+            amountCents = amountCents,
             amountText = amountText,
             category = category,
             note = note,
-            timestamp = timestamp
+            timestamp = timestamp,
+            accountName = accountName,
+            destinationAccountName = destinationAccountName
         )
     }
 )
@@ -123,7 +141,7 @@ fun MainScreen(viewModel: LedgerViewModel) {
     var editingEntry by rememberSaveable(stateSaver = uiEntrySaver) {
         mutableStateOf<UiEntry?>(null)
     }
-    var showInitialDeposit by rememberSaveable { mutableStateOf(false) }
+    var showBalanceDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
     var showRestoreConfirm by rememberSaveable { mutableStateOf(false) }
@@ -217,7 +235,8 @@ fun MainScreen(viewModel: LedgerViewModel) {
                                 } else {
                                     ""
                                 }
-                                "恢复成功：${outcome.summary.recordCount} 条记录$categoryPart"
+                                "恢复成功：${outcome.summary.recordCount} 条记录$categoryPart、" +
+                                    "${outcome.summary.accountCount} 个账户"
                             }
                             is ImportOutcome.Failure ->
                                 "恢复失败：${outcome.message}（原有数据未改动）"
@@ -238,11 +257,13 @@ fun MainScreen(viewModel: LedgerViewModel) {
     pendingRecordType?.let { type ->
         RecordSheet(
             initialType = type,
+            initialAccountId = uiState.defaultAccountId ?: 0L,
             expenseCategories = uiState.expenseCategories,
             incomeCategories = uiState.incomeCategories,
             title = "记一笔",
-            onSave = { saveType, cents, category, note, occurredAt ->
+            onSave = { saveType, accountId, cents, category, note, occurredAt ->
                 viewModel.addRecord(
+                    accountId = accountId,
                     type = saveType,
                     amountCents = cents,
                     category = category,
@@ -255,34 +276,60 @@ fun MainScreen(viewModel: LedgerViewModel) {
     }
 
     editingEntry?.let { entry ->
-        RecordSheet(
-            initialType = entry.type,
-            expenseCategories = uiState.expenseCategories,
-            incomeCategories = uiState.incomeCategories,
-            initialAmountText = entry.amountText,
-            initialNote = entry.note,
-            initialCategory = entry.category,
-            initialTimestamp = entry.timestamp,
-            title = "编辑记录",
-            onSave = { saveType, cents, category, note, occurredAt ->
-                viewModel.updateRecord(
-                    id = entry.id,
-                    type = saveType,
-                    amountCents = cents,
-                    category = category,
-                    note = note,
-                    occurredAt = occurredAt
-                )
-            },
-            onDismiss = { editingEntry = null }
-        )
+        when (entry.type) {
+            RecordType.EXPENSE,
+            RecordType.INCOME -> RecordSheet(
+                initialType = entry.type,
+                initialAccountId = entry.accountId,
+                expenseCategories = uiState.expenseCategories,
+                incomeCategories = uiState.incomeCategories,
+                initialAmountText = entry.amountText,
+                initialNote = entry.note,
+                initialCategory = entry.category,
+                initialTimestamp = entry.timestamp,
+                title = "编辑记录",
+                onSave = { saveType, accountId, cents, category, note, occurredAt ->
+                    viewModel.updateRecord(
+                        id = entry.id,
+                        accountId = accountId,
+                        type = saveType,
+                        amountCents = cents,
+                        category = category,
+                        note = note,
+                        occurredAt = occurredAt
+                    )
+                },
+                onDismiss = { editingEntry = null }
+            )
+            RecordType.TRANSFER -> TransferSheet(
+                accounts = uiState.accounts,
+                initialFromAccountId = entry.accountId,
+                initialToAccountId = entry.destinationAccountId,
+                initialAmountText = entry.amountText,
+                initialNote = entry.note,
+                initialTimestamp = entry.timestamp,
+                title = "编辑转账",
+                onSave = { fromId, toId, cents, note, occurredAt ->
+                    viewModel.updateTransfer(
+                        id = entry.id,
+                        fromAccountId = fromId,
+                        toAccountId = toId,
+                        amountCents = cents,
+                        note = note,
+                        occurredAt = occurredAt
+                    )
+                },
+                onDismiss = { editingEntry = null }
+            )
+            RecordType.BALANCE_ADJUSTMENT -> Unit
+        }
     }
 
-    if (showInitialDeposit) {
-        InitialDepositDialog(
-            currentText = uiState.initialBalanceText,
-            onDismiss = { showInitialDeposit = false },
-            onConfirm = { cents -> viewModel.setInitialBalance(cents) }
+    if (showBalanceDialog) {
+        TotalBalanceDialog(
+            currentText = uiState.balanceText,
+            onDismiss = { showBalanceDialog = false },
+            onConfirm = { cents -> viewModel.setTotalBalance(cents) }
         )
     }
 
@@ -328,7 +375,7 @@ fun MainScreen(viewModel: LedgerViewModel) {
             title = { Text("恢复备份") },
             text = {
                 Text(
-                    "恢复会用备份文件覆盖当前的全部数据（记录、初始存款、预算、自定义分类），" +
+                    "恢复会用备份文件覆盖当前的全部数据（记录、账户、预算、自定义分类），" +
                         "并且无法撤销。\n\n建议先在「设置 - 导出备份」保存一份当前数据。"
                 )
             },
@@ -354,17 +401,18 @@ fun MainScreen(viewModel: LedgerViewModel) {
 
     CompositionLocalProvider(LocalGlassHaze provides hazeState) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // 模糊源：整页背景 + 内容，玻璃面板会把它们磨砂化
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .haze(hazeState)
             ) {
                 LiquidBackground()
+            }
 
+            Column(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
                         .statusBarsPadding()
                 ) {
                     when (selectedTab) {
@@ -373,7 +421,6 @@ fun MainScreen(viewModel: LedgerViewModel) {
                             isOverBudget = uiState.isOverBudget,
                             budgetText = uiState.budgetText,
                             dayGroups = uiState.dayGroups,
-                            onRecordClick = { pendingRecordType = it },
                             onEntryClick = { editingEntry = it },
                             onDeleteEntry = { id -> viewModel.deleteRecord(id) },
                             modifier = Modifier.fillMaxSize()
@@ -385,19 +432,17 @@ fun MainScreen(viewModel: LedgerViewModel) {
                             expenseStats = uiState.statsExpenseCategories,
                             incomeStats = uiState.statsIncomeCategories,
                             balanceText = uiState.balanceText,
-                            initialBalanceText = uiState.initialBalanceText,
                             dailyAverageText = uiState.statsDailyAverageText,
                             onPreviousMonth = { viewModel.previousMonth() },
                             onNextMonth = { viewModel.nextMonth() },
                             modifier = Modifier.fillMaxSize()
                         )
                         else -> SettingsScreen(
-                            initialDepositText = uiState.initialBalanceText,
+                            totalBalanceText = uiState.balanceText,
                             budgetText = uiState.budgetText,
-                            autoBackupText = uiState.autoBackupText,
-                            autoBackupDirText = uiState.autoBackupDirText,
+                            manualBackupDirText = uiState.manualBackupDirText,
                             webDavConfigured = uiState.webDavConfigured,
-                            onEditInitialDeposit = { showInitialDeposit = true },
+                            onEditBalance = { showBalanceDialog = true },
                             onEditBudget = { showBudgetDialog = true },
                             onManageCategories = { showCategoryManager = true },
                             onBackup = { backupLauncher.launch("scallionbook-backup.json") },
@@ -409,102 +454,187 @@ fun MainScreen(viewModel: LedgerViewModel) {
                         )
                     }
                 }
-            }
 
-            GlassNavBar(
-                selected = selectedTab,
-                onSelect = { selectedTab = it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 26.dp)
-                    .padding(bottom = 10.dp)
-            )
+                PersistentBottomBar(
+                    selected = selectedTab,
+                    onSelect = { selectedTab = it },
+                    onAddRecord = { pendingRecordType = RecordType.EXPENSE },
+                    onOpenBalance = { showBalanceDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 92.dp)
+                    .padding(bottom = 94.dp)
             )
         }
     }
 }
 
-/** 悬浮在底部的玻璃导航条（胶囊形） */
+/** 固定底栏：常驻布局，不再悬浮遮挡页面内容。 */
 @Composable
-private fun GlassNavBar(
+private fun PersistentBottomBar(
     selected: Int,
     onSelect: (Int) -> Unit,
+    onAddRecord: () -> Unit,
+    onOpenBalance: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val dark = isSystemInDarkTheme()
     val hazeState = LocalGlassHaze.current
-    val shape = RoundedCornerShape(32.dp)
-    val fill = if (dark) Color(0xFF13251B).copy(alpha = 0.66f) else Color.White.copy(alpha = 0.66f)
+    val fill = if (dark) Color(0xFF102219).copy(alpha = 0.88f) else Color(0xFFF7FBF7).copy(alpha = 0.92f)
     val glass = if (hazeState != null) {
         Modifier.hazeChild(
             state = hazeState,
-            shape = shape,
-            style = HazeStyle(tint = fill, blurRadius = 28.dp, noiseFactor = 0.04f)
+            shape = RectangleShape,
+            style = HazeStyle(tint = fill, blurRadius = 24.dp, noiseFactor = 0.03f)
         )
     } else {
         Modifier
     }
-    val borderBrush = if (dark) {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f)))
-    } else {
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.30f)))
-    }
 
-    Row(
+    Column(
         modifier = modifier
             .then(glass)
-            .shadow(
-                elevation = 22.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.08f),
-                spotColor = Color.Black.copy(alpha = 0.18f)
-            )
-            .clip(shape)
-            .background(if (dark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.14f))
-            .border(1.dp, borderBrush, shape)
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(fill)
+            .navigationBarsPadding()
     ) {
-        bottomItems.forEachIndexed { index, item ->
-            val active = index == selected
-            Row(
-                modifier = Modifier
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.26f else 0.14f)
-                        else Color.Transparent
-                    )
-                    .clickable { onSelect(index) }
-                    .padding(horizontal = if (active) 16.dp else 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = item.label,
-                    modifier = Modifier.size(20.dp),
-                    tint = if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (active) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BottomBarItem(
+                item = bottomItems[0],
+                selected = selected == 0,
+                onClick = { onSelect(0) },
+                modifier = Modifier.weight(1f)
+            )
+            BottomBarItem(
+                item = bottomItems[1],
+                selected = selected == 1,
+                onClick = { onSelect(1) },
+                modifier = Modifier.weight(1f)
+            )
+            AddRecordButton(
+                onClick = onAddRecord,
+                modifier = Modifier.weight(1f)
+            )
+            BalanceShortcut(
+                onClick = onOpenBalance,
+                modifier = Modifier.weight(1f)
+            )
+            BottomBarItem(
+                item = bottomItems[2],
+                selected = selected == 2,
+                onClick = { onSelect(2) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomBarItem(
+    item: BottomItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.label,
+                modifier = Modifier.size(23.dp),
+                tint = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = item.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(modifier = Modifier.height(5.dp))
+    }
+}
+
+@Composable
+private fun BalanceShortcut(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "¥",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = "余额",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(modifier = Modifier.height(5.dp))
+    }
+}
+
+@Composable
+private fun AddRecordButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = "记一笔",
+                modifier = Modifier.size(30.dp),
+                tint = MaterialTheme.colorScheme.onPrimary
+            )
         }
     }
 }

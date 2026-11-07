@@ -42,15 +42,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.simplebook.ui.model.CategoryItem
 import com.simplebook.data.WebDavConfig
-import java.math.BigDecimal
 
 @Composable
-fun InitialDepositDialog(
+fun TotalBalanceDialog(
     currentText: String,
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit
 ) {
-    var input by remember { mutableStateOf(currentText) }
+    var input by rememberSaveable(currentText) { mutableStateOf(currentText) }
     val cents = parseAmountToCents(input)
 
     AlertDialog(
@@ -58,20 +57,14 @@ fun InitialDepositDialog(
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
-        title = { Text("修改初始存款") },
+        title = { Text("校准总余额") },
         text = {
             Column {
-                Text(
-                    text = "用于计算当前结余：初始存款 + 收入 - 支出",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("金额（元）") },
+                    label = { Text("当前总余额") },
                     leadingIcon = { Text("¥") },
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
@@ -101,7 +94,6 @@ fun InitialDepositDialog(
         }
     )
 }
-
 
 @Composable
 fun MonthlyBudgetDialog(
@@ -546,18 +538,5 @@ fun WebDavDialog(
                 }
             }
         )
-    }
-}
-
-private fun parseAmountToCents(text: String): Long? {
-    val clean = text.replace(",", "").replace("¥", "").trim()
-    if (clean.isEmpty()) return null
-    return try {
-        val decimal = BigDecimal(clean)
-        if (decimal < BigDecimal.ZERO) null else decimal.movePointRight(2).longValueExact()
-    } catch (_: ArithmeticException) {
-        null
-    } catch (_: NumberFormatException) {
-        null
     }
 }

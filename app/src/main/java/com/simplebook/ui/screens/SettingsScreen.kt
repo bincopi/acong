@@ -20,17 +20,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.simplebook.BuildConfig
 import com.simplebook.ui.theme.AppTheme
 import com.simplebook.ui.theme.GlassPanel
 
 @Composable
 fun SettingsScreen(
-    initialDepositText: String,
+    totalBalanceText: String,
     budgetText: String,
-    autoBackupText: String,
-    autoBackupDirText: String,
+    manualBackupDirText: String,
     webDavConfigured: Boolean,
-    onEditInitialDeposit: () -> Unit,
+    onEditBalance: () -> Unit,
     onEditBudget: () -> Unit,
     onManageCategories: () -> Unit,
     onBackup: () -> Unit,
@@ -42,7 +42,7 @@ fun SettingsScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 132.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -54,17 +54,26 @@ fun SettingsScreen(
         }
 
         item {
+            Text(
+                text = "总余额",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        item {
             SettingsCard {
                 SettingRow(
-                    title = "初始存款",
-                    subtitle = "¥ $initialDepositText",
-                    hint = "修改",
-                    onClick = onEditInitialDeposit
+                    title = "当前总余额",
+                    subtitle = "点击校准实际总额",
+                    hint = "¥ $totalBalanceText",
+                    onClick = onEditBalance
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+            }
+        }
+
+        item {
+            SettingsCard {
                 SettingRow(
                     title = "月度预算",
                     subtitle = if (budgetText == "未设置") "未设置，点击添加" else "¥ $budgetText",
@@ -95,20 +104,22 @@ fun SettingsScreen(
         item {
             SettingsCard {
                 SettingRow(
-                    title = "本地自动备份",
-                    subtitle = "$autoBackupText · 每天自动",
+                    title = "备份",
+                    subtitle = "保存到应用私有目录",
                     hint = "立即备份",
                     onClick = onBackupNow
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                SettingRow(
-                    title = "自动备份目录",
-                    subtitle = autoBackupDirText,
-                    hint = "应用私有"
-                )
+                if (manualBackupDirText.isNotBlank()) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                    SettingRow(
+                        title = "本次备份目录",
+                        subtitle = manualBackupDirText,
+                        hint = "备份成功"
+                    )
+                }
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -168,7 +179,7 @@ fun SettingsScreen(
             SettingsCard {
                 SettingRow(
                     title = "关于",
-                    subtitle = "一把小葱 v0.5.1 · 葱绿玻璃版\n自豪的由葱油饼用AI开发完成！",
+                    subtitle = "一把小葱 v${BuildConfig.VERSION_NAME} · 多账户版\n自豪的由葱油饼用AI开发完成！",
                     hint = ""
                 )
             }
@@ -241,12 +252,11 @@ private fun ColumnScope.SettingRow(
 private fun SettingsScreenPreview() {
     AppTheme {
         SettingsScreen(
-            initialDepositText = "0.00",
+            totalBalanceText = "9,846.00",
             budgetText = "未设置",
-            autoBackupText = "未备份",
-            autoBackupDirText = "/data/user/0/com.xiaocong.app/files/backups",
+            manualBackupDirText = "",
             webDavConfigured = false,
-            onEditInitialDeposit = {},
+            onEditBalance = {},
             onEditBudget = {},
             onManageCategories = {},
             onBackup = {},

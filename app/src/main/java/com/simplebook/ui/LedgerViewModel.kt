@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.simplebook.data.AccountEntity
+import com.simplebook.data.AccountType
 import com.simplebook.data.BackupManager
 import com.simplebook.data.CategoryEntity
 import com.simplebook.data.ImportOutcome
@@ -11,9 +13,11 @@ import com.simplebook.data.LedgerRepository
 import com.simplebook.data.RecordEntity
 import com.simplebook.data.WebDavClient
 import com.simplebook.data.WebDavConfig
+import com.simplebook.data.calculateAccountBalances
 import com.simplebook.ui.model.CategoryItem
 import com.simplebook.ui.model.CategoryStat
 import com.simplebook.ui.model.DayGroup
+import com.simplebook.ui.model.AccountUiItem
 import com.simplebook.ui.model.RecordType
 import com.simplebook.ui.model.UiEntry
 import java.time.Instant
@@ -21,8 +25,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -43,13 +45,14 @@ sealed interface UiEvent {
 }
 
 data class LedgerUiState(
+    val accounts: List<AccountUiItem> = emptyList(),
+    val defaultAccountId: Long? = null,
     val balanceText: String = "0.00",
     val homeMonthExpenseText: String = "0.00",
     val dayGroups: List<DayGroup> = emptyList(),
     val expenseCategories: List<String> = emptyList(),
     val incomeCategories: List<String> = emptyList(),
     val expenseCategoryItems: List<CategoryItem> = emptyList(),
-    val initialBalanceText: String = "0.00",
     val budgetCents: Long = 0L,
     val budgetText: String = "未设置",
     val isOverBudget: Boolean = false,
@@ -61,8 +64,7 @@ data class LedgerUiState(
     val statsDailyAverageText: String = "0.00",
     val statsExpenseCategories: List<CategoryStat> = emptyList(),
     val statsIncomeCategories: List<CategoryStat> = emptyList(),
-    val autoBackupText: String = "未备份",
-    val autoBackupDirText: String = "",
+    val manualBackupDirText: String = "",
     val webDavConfigured: Boolean = false
 )
 
@@ -78,16 +80,17 @@ class LedgerViewModel(
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     private var selectedMonth: YearMonth = YearMonth.now()
+    private var manualBackupDirText: String = ""
 
     init {
         viewModelScope.launch {
             try {
                 repository.ensureCategoriesSeeded()
+                repository.ensureAccountsSeeded()
             } catch (e: Exception) {
                 _events.emit(UiEvent.Message("数据库初始化失败：${e.message ?: "未知错误"}", true))
             }
             refresh()
-            autoBackupIfDue()
         }
     }
 
@@ -105,6 +108,7 @@ class LedgerViewModel(
     }
 
     fun addRecord(
+        accountId: Long,
         type: RecordType,
         amountCents: Long,
         category: String,
@@ -113,6 +117,7 @@ class LedgerViewModel(
     ) {
         launchGuarded("保存失败") {
             repository.addRecord(
+                accountId = accountId,
                 type = type.storageName,
                 amountCents = amountCents,
                 category = category,
@@ -125,6 +130,7 @@ class LedgerViewModel(
 
     fun updateRecord(
         id: Long,
+        accountId: Long,
         type: RecordType,
         amountCents: Long,
         category: String,
@@ -134,9 +140,51 @@ class LedgerViewModel(
         launchGuarded("修改失败") {
             repository.updateRecord(
                 id = id,
+                accountId = accountId,
                 type = type.storageName,
                 amountCents = amountCents,
                 category = category,
+                note = note.trim(),
+                occurredAt = occurredAt
+            )
+            refresh()
+        }
+    }
+
+    fun addTransfer(
+        fromAccountId: Long,
+        toAccountId: Long,
+        amountCents: Long,
+        note: String,
+        occurredAt: Long
+    ) {
+        launchGuarded("保存转账失败") {
+            repository.addTransfer(
+                fromAccountId = fromAccountId,
+                toAccountId = toAccountId,
+                amountCents = amountCents,
+                note = note.trim(),
+                occurredAt = occurredAt
+            )
+            refresh()
+            _events.emit(UiEvent.Message("已保存转账"))
+        }
+    }
+
+    fun updateTransfer(
+        id: Long,
+        fromAccountId: Long,
+        toAccountId: Long,
+        amountCents: Long,
+        note: String,
+        occurredAt: Long
+    ) {
+        launchGuarded("修改转账失败") {
+            repository.updateTransfer(
+                id = id,
+                fromAccountId = fromAccountId,
+                toAccountId = toAccountId,
+                amountCents = amountCents,
                 note = note.trim(),
                 occurredAt = occurredAt
             )
@@ -157,21 +205,102 @@ class LedgerViewModel(
 
     /** 撤销删除：把刚才那条记录重新写回去 */
     fun restoreRecord(entry: UiEntry) = launchGuarded("撤销失败") {
-        repository.addRecord(
-            type = entry.type.storageName,
-            amountCents = centsFromAmountText(entry.amountText),
-            category = entry.category,
-            note = entry.note,
-            occurredAt = entry.timestamp
-        )
+        when (entry.type) {
+            RecordType.EXPENSE,
+            RecordType.INCOME -> repository.addRecord(
+                accountId = entry.accountId,
+                type = entry.type.storageName,
+                amountCents = entry.amountCents,
+                category = entry.category,
+                note = entry.note,
+                occurredAt = entry.timestamp
+            )
+            RecordType.TRANSFER -> repository.addTransfer(
+                fromAccountId = entry.accountId,
+                toAccountId = entry.destinationAccountId,
+                amountCents = entry.amountCents,
+                note = entry.note,
+                occurredAt = entry.timestamp
+            )
+            RecordType.BALANCE_ADJUSTMENT -> repository.addBalanceAdjustment(
+                accountId = entry.accountId,
+                deltaCents = entry.amountCents,
+                note = entry.note,
+                occurredAt = entry.timestamp
+            )
+        }
         refresh()
         _events.emit(UiEvent.Message("已恢复这笔记录"))
     }
 
-    fun setInitialBalance(amountCents: Long) {
-        launchGuarded("保存失败") {
-            repository.setInitialBalanceCents(amountCents)
+    fun addAccount(
+        name: String,
+        type: AccountType,
+        initialBalanceCents: Long,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val ok = try {
+                repository.addAccount(name, type, initialBalanceCents) > 0L
+            } catch (_: Exception) {
+                false
+            }
             refresh()
+            if (!ok) {
+                _events.emit(UiEvent.Message("添加账户失败：名称重复或无效", true))
+            }
+            onResult(ok)
+        }
+    }
+
+    fun updateAccount(
+        id: Long,
+        name: String,
+        type: AccountType,
+        initialBalanceCents: Long,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val ok = try {
+                repository.updateAccount(id, name, type, initialBalanceCents)
+            } catch (_: Exception) {
+                false
+            }
+            refresh()
+            if (!ok) {
+                _events.emit(UiEvent.Message("保存账户失败：名称重复或无效", true))
+            }
+            onResult(ok)
+        }
+    }
+
+    fun deleteAccount(id: Long, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = try {
+                repository.deleteAccount(id)
+            } catch (_: Exception) {
+                false
+            }
+            refresh()
+            if (!ok) {
+                _events.emit(UiEvent.Message("只能删除没有流水的账户", true))
+            }
+            onResult(ok)
+        }
+    }
+
+    fun setTotalBalance(amountCents: Long, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = try {
+                repository.updateTotalBalance(amountCents)
+            } catch (_: Exception) {
+                false
+            }
+            refresh()
+            if (!ok) {
+                _events.emit(UiEvent.Message("保存总余额失败", true))
+            }
+            onResult(ok)
         }
     }
 
@@ -234,43 +363,27 @@ class LedgerViewModel(
 
     private fun webDavPrefs() = appContext.getSharedPreferences("webdav", Context.MODE_PRIVATE)
 
-    private fun backupSummary(): String {
-        val last = BackupManager.latestBackupTime(appContext) ?: return "未备份"
-        return "最近 " + SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(last))
-    }
-
-    /** 每天最多自动备份一次，失败不打扰用户 */
-    private suspend fun autoBackupIfDue() {
-        withContext(Dispatchers.IO) {
-            try {
-                val last = BackupManager.latestBackupTime(appContext)
-                val dayMillis = 24L * 60 * 60 * 1000
-                if (last == null || System.currentTimeMillis() - last > dayMillis) {
-                    BackupManager.writeBackup(appContext, repository.buildBackupJson())
-                }
-            } catch (_: Exception) {
-                // 手动备份时会给出明确提示
-            }
-        }
-        _uiState.value = _uiState.value.copy(autoBackupText = backupSummary())
-    }
-
     fun backupNow(onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            val ok = try {
+            manualBackupDirText = ""
+            _uiState.value = _uiState.value.copy(manualBackupDirText = "")
+            val directory = try {
                 withContext(Dispatchers.IO) {
-                    BackupManager.writeBackup(appContext, repository.buildBackupJson())
+                    BackupManager.writeManualBackup(
+                        appContext,
+                        repository.buildBackupJson()
+                    ).parentFile?.absolutePath.orEmpty()
                 }
-                true
             } catch (e: Exception) {
                 _events.emit(UiEvent.Message("备份失败：${e.message ?: "未知错误"}", true))
-                false
+                null
             }
-            if (ok) {
-                _uiState.value = _uiState.value.copy(autoBackupText = backupSummary())
-                _events.emit(UiEvent.Message("已备份到应用私有目录"))
+            if (!directory.isNullOrBlank()) {
+                manualBackupDirText = directory
+                _uiState.value = _uiState.value.copy(manualBackupDirText = directory)
+                _events.emit(UiEvent.Message("备份成功"))
             }
-            onResult(ok)
+            onResult(!directory.isNullOrBlank())
         }
     }
 
@@ -336,8 +449,6 @@ class LedgerViewModel(
                     WebDavClient.download(config).getOrThrow()
                 }
                 withContext(Dispatchers.IO) {
-                    // 覆盖本机前再留一份自动备份，云端文件异常时仍有退路
-                    BackupManager.writeBackup(appContext, repository.buildBackupJson())
                     repository.importBackupJson(json)
                 }
                 refresh()
@@ -354,13 +465,13 @@ class LedgerViewModel(
         val ticket = ++refreshTicket
         viewModelScope.launch {
             val records = repository.getAllRecords()
-            val initialBalance = repository.getInitialBalanceCents()
+            val accounts = repository.getAccounts()
             val budget = repository.getBudgetCents(YearMonth.now().toString())
             val expenseCategories = repository.getCategories(LedgerRepository.EXPENSE)
             val incomeCategories = repository.getCategories(LedgerRepository.INCOME)
             val state = buildState(
                 records = records,
-                initialBalanceCents = initialBalance,
+                accounts = accounts,
                 budgetCents = budget,
                 expenseCategories = expenseCategories,
                 incomeCategories = incomeCategories
@@ -374,19 +485,20 @@ class LedgerViewModel(
 
     private fun buildState(
         records: List<RecordEntity>,
-        initialBalanceCents: Long,
+        accounts: List<AccountEntity>,
         budgetCents: Long,
         expenseCategories: List<CategoryEntity>,
         incomeCategories: List<CategoryEntity>
     ): LedgerUiState {
-        val entries = records.map { it.toUiEntry() }
-        val totalIncome = records
-            .filter { it.type == RecordType.INCOME.storageName }
-            .sumOf { it.amountCents }
-        val totalExpense = records
-            .filter { it.type == RecordType.EXPENSE.storageName }
-            .sumOf { it.amountCents }
-        val balanceCents = initialBalanceCents + totalIncome - totalExpense
+        val accountsById = accounts.associateBy { it.id }
+        val entries = records.map { record ->
+            record.toUiEntry(
+                accountName = accountsById[record.accountId]?.name.orEmpty(),
+                destinationAccountName = accountsById[record.destinationAccountId]?.name.orEmpty()
+            )
+        }
+        val accountBalanceById = calculateAccountBalances(accounts, records)
+        val balanceCents = accountBalanceById.values.sum()
 
         val currentMonth = YearMonth.now()
         val currentMonthExpenseTotal = records
@@ -407,14 +519,33 @@ class LedgerViewModel(
             .filter { it.type == RecordType.INCOME.storageName }
             .sumOf { it.amountCents }
 
+        val recordCounts = mutableMapOf<Long, Int>()
+        records.forEach { record ->
+            recordCounts[record.accountId] = recordCounts.getOrDefault(record.accountId, 0) + 1
+            if (record.destinationAccountId > 0L && record.destinationAccountId != record.accountId) {
+                recordCounts[record.destinationAccountId] =
+                    recordCounts.getOrDefault(record.destinationAccountId, 0) + 1
+            }
+        }
+        val accountItems = accounts.map { account ->
+            AccountUiItem(
+                id = account.id,
+                name = account.name,
+                type = AccountType.fromStorageName(account.type),
+                balanceText = formatCents(accountBalanceById[account.id] ?: 0L),
+                recordCount = recordCounts[account.id] ?: 0
+            )
+        }
+
         return LedgerUiState(
+            accounts = accountItems,
+            defaultAccountId = accounts.firstOrNull()?.id,
             balanceText = formatCents(balanceCents),
             homeMonthExpenseText = formatCents(currentMonthExpenseTotal),
             dayGroups = buildDayGroups(entries),
             expenseCategories = expenseCategories.map { it.name },
             incomeCategories = incomeCategories.map { it.name },
             expenseCategoryItems = expenseCategories.map { CategoryItem(id = it.id, name = it.name, isSystem = it.isSystem) },
-            initialBalanceText = formatCents(initialBalanceCents),
             budgetCents = budgetCents,
             budgetText = if (budgetCents > 0L) formatCents(budgetCents) else "未设置",
             isOverBudget = budgetCents > 0L && currentMonthExpenseTotal > budgetCents,
@@ -443,8 +574,7 @@ class LedgerViewModel(
                 type = RecordType.INCOME.storageName,
                 totalCents = monthIncomeTotal
             ),
-            autoBackupText = backupSummary(),
-            autoBackupDirText = BackupManager.backupDirPath(appContext),
+            manualBackupDirText = manualBackupDirText,
             webDavConfigured = currentWebDavConfig() != null
         )
     }
@@ -516,20 +646,22 @@ class LedgerViewModel(
     }
 }
 
-private fun centsFromAmountText(text: String): Long = try {
-    java.math.BigDecimal(text.replace(",", "")).movePointRight(2).longValueExact()
-} catch (_: Exception) {
-    0L
-}
-
-private fun RecordEntity.toUiEntry(): UiEntry {
+private fun RecordEntity.toUiEntry(
+    accountName: String,
+    destinationAccountName: String
+): UiEntry {
     return UiEntry(
         id = id,
+        accountId = accountId,
+        destinationAccountId = destinationAccountId,
         type = RecordType.fromStorageName(type),
+        amountCents = amountCents,
         amountText = formatCents(amountCents),
         category = category,
         note = note,
-        timestamp = occurredAt
+        timestamp = occurredAt,
+        accountName = accountName,
+        destinationAccountName = destinationAccountName
     )
 }
 
