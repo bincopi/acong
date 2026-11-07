@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -62,6 +63,8 @@ import android.widget.Toast
 import com.acong.app.data.ImportOutcome
 import com.acong.app.ui.model.RecordType
 import com.acong.app.ui.model.UiEntry
+import com.acong.app.ui.screens.AccountManageSheet
+import com.acong.app.ui.screens.AccountsScreen
 import com.acong.app.ui.screens.CategoryManageSheet
 import com.acong.app.ui.screens.HomeScreen
 import com.acong.app.ui.screens.MonthlyBudgetDialog
@@ -83,9 +86,13 @@ private data class BottomItem(
     val icon: ImageVector
 )
 
+// 底栏是「首页 / 统计 / ＋ / 账户 / 设置」五格等宽，＋ 正好在正中。
+// 第 4 格以前是「余额」，点开只是弹校准框——导航栏里放写操作语义不对，
+// 而且账户管理、新建转账当时没有任何入口；现在改成真正的账户页。
 private val bottomItems = listOf(
     BottomItem("首页", Icons.Filled.Home),
     BottomItem("统计", Icons.AutoMirrored.Filled.List),
+    BottomItem("账户", Icons.Filled.AccountBox),
     BottomItem("设置", Icons.Filled.Settings)
 )
 
@@ -152,6 +159,8 @@ fun MainScreen(viewModel: LedgerViewModel) {
     var showBalanceDialog by rememberSaveable { mutableStateOf(false) }
     var showBudgetDialog by rememberSaveable { mutableStateOf(false) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
+    var showAccountManager by rememberSaveable { mutableStateOf(false) }
+    var showNewTransfer by rememberSaveable { mutableStateOf(false) }
     var showRestoreConfirm by rememberSaveable { mutableStateOf(false) }
     var showWebDavDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -379,6 +388,32 @@ fun MainScreen(viewModel: LedgerViewModel) {
         )
     }
 
+    if (showAccountManager) {
+        AccountManageSheet(
+            accounts = uiState.accounts,
+            onAdd = { name, type, cents, callback ->
+                viewModel.addAccount(name, type, cents, callback)
+            },
+            onUpdate = { id, name, type, cents, callback ->
+                viewModel.updateAccount(id, name, type, cents, callback)
+            },
+            onDelete = { id, callback -> viewModel.deleteAccount(id, callback) },
+            onDismiss = { showAccountManager = false }
+        )
+    }
+
+    // 新建转账：只从账户页进来。编辑已有转账仍走 editingEntry 那一支。
+    if (showNewTransfer) {
+        TransferSheet(
+            accounts = uiState.accounts,
+            title = "新建转账",
+            onSave = { fromId, toId, cents, note, occurredAt ->
+                viewModel.addTransfer(fromId, toId, cents, note, occurredAt)
+            },
+            onDismiss = { showNewTransfer = false }
+        )
+    }
+
     if (showWebDavDialog) {
         WebDavDialog(
             initial = viewModel.currentWebDavConfig(),
@@ -472,6 +507,16 @@ fun MainScreen(viewModel: LedgerViewModel) {
                             onToggleAmounts = { viewModel.toggleAmountsHidden() },
                             modifier = Modifier.fillMaxSize()
                         )
+                        2 -> AccountsScreen(
+                            accounts = uiState.accounts,
+                            totalBalanceText = uiState.balanceText,
+                            amountsHidden = uiState.amountsHidden,
+                            onToggleAmounts = { viewModel.toggleAmountsHidden() },
+                            onManageAccounts = { showAccountManager = true },
+                            onNewTransfer = { showNewTransfer = true },
+                            onEditBalance = { showBalanceDialog = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
                         else -> SettingsScreen(
                             totalBalanceText = uiState.balanceText,
                             budgetText = uiState.budgetText,
@@ -497,7 +542,6 @@ fun MainScreen(viewModel: LedgerViewModel) {
                     selected = selectedTab,
                     onSelect = { selectedTab = it },
                     onAddRecord = { pendingRecordType = RecordType.EXPENSE },
-                    onOpenBalance = { showBalanceDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -519,7 +563,6 @@ private fun PersistentBottomBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     onAddRecord: () -> Unit,
-    onOpenBalance: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val dark = isSystemInDarkTheme()
@@ -565,14 +608,16 @@ private fun PersistentBottomBar(
                 onClick = onAddRecord,
                 modifier = Modifier.weight(1f)
             )
-            BalanceShortcut(
-                onClick = onOpenBalance,
-                modifier = Modifier.weight(1f)
-            )
             BottomBarItem(
                 item = bottomItems[2],
                 selected = selected == 2,
                 onClick = { onSelect(2) },
+                modifier = Modifier.weight(1f)
+            )
+            BottomBarItem(
+                item = bottomItems[3],
+                selected = selected == 3,
+                onClick = { onSelect(3) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -614,37 +659,6 @@ private fun BottomBarItem(
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Box(modifier = Modifier.height(5.dp))
-    }
-}
-
-@Composable
-private fun BalanceShortcut(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "¥",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            text = "余额",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box(modifier = Modifier.height(5.dp))
     }
