@@ -53,6 +53,20 @@ data class AccountUiItem(
 ) {
     val displayName: String
         get() = if (name.startsWith(type.label)) name else "${type.label} · $name"
+
+    /**
+     * 列表头像用账户类型区分，而不是名字的首字。
+     * 「建行 / 农行 / 重庆银行」取首字会显示成「建 / 农 / 重」，
+     * 三个同类型账户看起来像三个不同类型的账户。
+     */
+    val typeEmoji: String
+        get() = when (type) {
+            AccountType.BANK_CARD -> "💳"
+            AccountType.CASH -> "💵"
+            // 微信 / 支付宝用品牌字更容易一眼认出来
+            AccountType.WECHAT -> "微"
+            AccountType.ALIPAY -> "支"
+        }
 }
 
 data class DayGroup(

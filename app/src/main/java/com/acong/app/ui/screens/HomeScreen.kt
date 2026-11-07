@@ -100,7 +100,12 @@ fun HomeScreen(
                     text = buildString {
                         append(target.type.label)
                         append(" · ").append(target.category)
-                        append(" · ¥").append(target.amountText.removePrefix("-"))
+                        append(" · ¥")
+                        if (amountsHidden) {
+                            append("****")
+                        } else {
+                            append(target.amountText.removePrefix("-"))
+                        }
                         if (target.accountName.isNotBlank()) {
                             append("\n账户：").append(target.accountName)
                         }
@@ -191,7 +196,8 @@ fun HomeScreen(
         if (visibleGroups.isEmpty()) {
             item {
                 Text(
-                    text = if (query.isBlank()) "还没有记录，点上方按钮开始记账吧" else "没有匹配的记录",
+                    // 记账入口在底栏正中，不是「上方」
+                    text = if (query.isBlank()) "还没有记录，点底部的 ＋ 记一笔吧" else "没有匹配的记录",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
@@ -301,7 +307,9 @@ private fun DaySection(
                     }
                 }
                 Text(
-                    text = dayTotalText(group.entries),
+                    // 金额隐藏时每日小计也要一起遮住：它是当天流水之和，
+                    // 比单笔更容易暴露，只遮「本月支出」等于没遮
+                    text = if (amountsHidden) "¥ ****" else dayTotalText(group.entries),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -416,7 +424,12 @@ private fun EntryRow(
         IconButton(onClick = { onDeleteClick(entry) }) {
             Icon(
                 imageVector = Icons.Filled.Delete,
-                contentDescription = "删除 ${entry.category} ${entry.amountText}",
+                // 隐藏金额时读屏也不能把金额念出来
+                contentDescription = if (amountsHidden) {
+                    "删除 ${title}"
+                } else {
+                    "删除 ${title} ${entry.amountText}"
+                },
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

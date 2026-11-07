@@ -224,9 +224,8 @@ private fun AccountRow(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = account.name.take(1).ifBlank { "账" },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary
+                text = account.typeEmoji,
+                style = MaterialTheme.typography.bodyLarge
             )
         }
 
