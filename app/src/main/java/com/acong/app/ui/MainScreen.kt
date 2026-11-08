@@ -484,8 +484,10 @@ fun MainScreen(viewModel: LedgerViewModel) {
                     when (selectedTab) {
                         0 -> HomeScreen(
                             monthExpenseText = uiState.homeMonthExpenseText,
-                            isOverBudget = uiState.isOverBudget,
                             budgetText = uiState.budgetText,
+                            budgetUsedFraction = uiState.budgetUsedFraction,
+                            isOverBudget = uiState.isOverBudget,
+                            daysLeftInMonth = uiState.daysLeftInMonth,
                             dayGroups = uiState.dayGroups,
                             onEntryClick = { editingEntry = it },
                             onDeleteEntry = { id -> viewModel.deleteRecord(id) },
@@ -499,7 +501,6 @@ fun MainScreen(viewModel: LedgerViewModel) {
                             incomeTotalText = uiState.statsIncomeTotalText,
                             expenseStats = uiState.statsExpenseCategories,
                             incomeStats = uiState.statsIncomeCategories,
-                            balanceText = uiState.balanceText,
                             dailyAverageText = uiState.statsDailyAverageText,
                             onPreviousMonth = { viewModel.previousMonth() },
                             onNextMonth = { viewModel.nextMonth() },

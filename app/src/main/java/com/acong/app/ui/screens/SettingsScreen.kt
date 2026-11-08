@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.acong.app.BuildConfig
 import com.acong.app.ui.theme.AppTheme
 import com.acong.app.ui.theme.GlassPanel
+import com.acong.app.ui.theme.MoneyText
 
 @Composable
 fun SettingsScreen(
@@ -44,48 +49,44 @@ fun SettingsScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
             Text(
                 text = "设置",
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
             )
         }
 
-        item {
-            Text(
-                text = "总余额",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        item { SectionLabel("总余额") }
 
         item {
             SettingsCard {
                 SettingRow(
                     title = "当前总余额",
-                    subtitle = if (amountsHidden) "当前已隐藏金额，点击此处显示" else "点击校准实际总额",
+                    // 金额本身放到右侧 hint 里，副标题只说明这一行能干什么
+                    subtitle = if (amountsHidden) "当前已隐藏金额" else "点击校准实际总额",
                     hint = if (amountsHidden) "¥ ****" else "¥ $totalBalanceText",
+                    hintIsMoney = true,
                     onClick = if (amountsHidden) onToggleAmounts else onEditBalance
                 )
             }
         }
 
+        item { SectionLabel("记账") }
+
         item {
             SettingsCard {
                 SettingRow(
                     title = "月度预算",
-                    subtitle = if (budgetText == "未设置") "未设置，点击添加" else "¥ $budgetText",
-                    hint = if (budgetText == "未设置") "设置" else "修改",
+                    subtitle = if (budgetText == "未设置") "未设置，点击添加" else "本月上限",
+                    hint = if (budgetText == "未设置") "设置" else "¥ $budgetText",
                     onClick = onEditBudget
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+                RowDivider()
                 SettingRow(
                     title = "分类管理",
                     subtitle = "添加或删除支出分类",
@@ -95,67 +96,51 @@ fun SettingsScreen(
             }
         }
 
-        item {
-            Text(
-                text = "数据",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        item { SectionLabel("数据") }
 
         item {
             SettingsCard {
                 SettingRow(
-                    title = "备份",
+                    title = "立即备份",
                     subtitle = "保存到应用私有目录",
-                    hint = "立即备份",
+                    hint = "备份",
                     onClick = onBackupNow
                 )
                 if (manualBackupDirText.isNotBlank()) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
+                    RowDivider()
                     SettingRow(
                         title = "本次备份目录",
                         subtitle = manualBackupDirText,
-                        hint = "备份成功"
+                        hint = "",
+                        onClick = null
                     )
                 }
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+                RowDivider()
                 SettingRow(
                     title = "导出备份",
                     subtitle = "保存为 JSON 文件",
                     hint = "导出",
                     onClick = onBackup
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+                RowDivider()
                 SettingRow(
                     title = "恢复备份",
                     subtitle = "从 JSON 文件恢复",
                     hint = "恢复",
                     onClick = onRestore
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+                RowDivider()
                 SettingRow(
                     title = "导出 CSV",
                     subtitle = "Excel / Numbers 可直接打开",
                     hint = "导出",
                     onClick = onExportCsv
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+            }
+        }
+
+        item {
+            SettingsCard {
                 SettingRow(
                     title = "WebDAV 网盘备份",
                     subtitle = if (webDavConfigured) {
@@ -169,24 +154,29 @@ fun SettingsScreen(
             }
         }
 
-        item {
-            Text(
-                text = "其他",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        item { SectionLabel("其他") }
 
         item {
             SettingsCard {
                 SettingRow(
                     title = "关于",
                     subtitle = "啊葱 v${BuildConfig.VERSION_NAME}\n自豪的由葱油饼用AI开发完成！",
-                    hint = ""
+                    hint = "",
+                    onClick = null
                 )
             }
         }
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 18.dp, top = 8.dp, bottom = 2.dp)
+    )
 }
 
 @Composable
@@ -195,11 +185,19 @@ private fun SettingsCard(
 ) {
     GlassPanel(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        contentPadding = PaddingValues(vertical = 6.dp)
+        shape = RoundedCornerShape(22.dp),
+        contentPadding = PaddingValues(vertical = 4.dp)
     ) {
         content()
     }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    )
 }
 
 @Composable
@@ -207,13 +205,16 @@ private fun ColumnScope.SettingRow(
     title: String,
     subtitle: String,
     hint: String,
-    onClick: (() -> Unit)? = null
+    hintIsMoney: Boolean = false,
+    onClick: (() -> Unit)?
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = onClick != null) { onClick?.invoke() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -232,18 +233,30 @@ private fun ColumnScope.SettingRow(
         }
 
         if (hint.isNotBlank()) {
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            if (hintIsMoney) {
+                // 余额是这一页最重要的数字，等宽 + 加粗，和其他「管理 / 导出」区分开
+                MoneyText(
+                    text = hint,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
         if (onClick != null) {
-            Text(
-                text = "›",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                modifier = Modifier.padding(start = 8.dp)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = 6.dp)
+                    .height(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )
         }
     }

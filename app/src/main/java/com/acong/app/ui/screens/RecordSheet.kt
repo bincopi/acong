@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.acong.app.ui.model.RecordType
 import com.acong.app.ui.theme.GlassPrimaryButton
+import com.acong.app.ui.theme.tabular
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,6 +136,8 @@ fun RecordSheet(
                 }
             }
 
+            // 支出 / 收入切换放在金额上方，金额框自己承担视觉重量：
+            // 记一笔时用户 90% 的注意力在金额上，其他字段应该让路
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = type == RecordType.EXPENSE,
@@ -148,15 +151,35 @@ fun RecordSheet(
                 )
             }
 
+            val amountHasError = amount.isNotBlank() && (amountCents == null || amountCents <= 0L)
+            // 大字号输入框用浮动 label 会把字挤乱，改成上方固定的小标题。
+            // 不能只留 placeholder：一输入 placeholder 就消失，读屏也念不出这一栏是什么。
+            Text(
+                text = "金额",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("金额") },
-                leadingIcon = { Text("¥") },
-                shape = RoundedCornerShape(16.dp),
+                placeholder = { Text("0.00") },
+                prefix = {
+                    Text(
+                        text = "¥",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                textStyle = MaterialTheme.typography.headlineMedium.tabular(),
+                shape = RoundedCornerShape(20.dp),
                 singleLine = true,
-                isError = amount.isNotBlank() && (amountCents == null || amountCents <= 0L),
+                isError = amountHasError,
+                supportingText = if (amountHasError) {
+                    { Text("请输入大于 0 的金额") }
+                } else {
+                    null
+                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Done

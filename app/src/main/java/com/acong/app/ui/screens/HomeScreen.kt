@@ -18,17 +18,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,15 +50,19 @@ import com.acong.app.ui.model.RecordType
 import com.acong.app.ui.model.UiEntry
 import com.acong.app.ui.model.categoryColor
 import com.acong.app.ui.model.categoryEmoji
-import com.acong.app.ui.theme.AppTheme
 import com.acong.app.ui.theme.AppColors
+import com.acong.app.ui.theme.AppTheme
 import com.acong.app.ui.theme.GlassPanel
+import com.acong.app.ui.theme.HeroMoneyText
+import com.acong.app.ui.theme.MoneyText
 
 @Composable
 fun HomeScreen(
     monthExpenseText: String,
-    isOverBudget: Boolean,
     budgetText: String,
+    budgetUsedFraction: Float?,
+    isOverBudget: Boolean,
+    daysLeftInMonth: Int,
     dayGroups: List<DayGroup>,
     onEntryClick: (UiEntry) -> Unit,
     onDeleteEntry: (Long) -> Unit,
@@ -85,7 +91,9 @@ fun HomeScreen(
             }
         }
     }
-    val visibleGroups = if (showAll) filteredGroups else filteredGroups.take(7)
+    val collapsedDayCount = 7
+    val visibleGroups = if (showAll) filteredGroups else filteredGroups.take(collapsedDayCount)
+    val hiddenDayCount = filteredGroups.size - visibleGroups.size
 
     // 删除前先确认，避免点错图标就把记录删掉
     pendingDelete?.let { target ->
@@ -145,32 +153,20 @@ fun HomeScreen(
         item {
             MonthExpenseCard(
                 monthExpenseText = monthExpenseText,
+                budgetText = budgetText,
+                budgetUsedFraction = budgetUsedFraction,
+                isOverBudget = isOverBudget,
+                daysLeftInMonth = daysLeftInMonth,
                 amountsHidden = amountsHidden,
                 onToggleAmounts = onToggleAmounts,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        if (isOverBudget) {
-            item {
-                BudgetWarningCard(budgetText = budgetText)
-            }
-        }
-
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                label = { Text("搜索分类 / 备注 / 金额") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                )
+            SearchField(
+                query = query,
+                onQueryChange = { query = it }
             )
         }
 
@@ -180,14 +176,16 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "最近记录",
+                    text = if (query.isBlank()) "全部记录" else "搜索结果",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                if (filteredGroups.size > 7) {
+                if (hiddenDayCount > 0 || showAll) {
                     TextButton(onClick = { showAll = !showAll }) {
-                        Text(if (showAll) "收起" else "查看全部")
+                        Text(
+                            if (showAll) "收起" else "再看 $hiddenDayCount 天"
+                        )
                     }
                 }
             }
@@ -207,14 +205,37 @@ fun HomeScreen(
                 )
             }
         } else {
-            visibleGroups.forEach { group ->
-                item(key = "day-${group.dateTitle}-${group.entries.firstOrNull()?.id}") {
-                    DaySection(
-                        group = group,
-                        onEntryClick = onEntryClick,
-                        onDeleteClick = { entry -> pendingDelete = entry },
-                        amountsHidden = amountsHidden
-                    )
+            // 整份流水装在一个玻璃面板里：以前每天一张卡，卡片之间 12dp 的缝隙
+            // 让列表看起来像一堆独立的块，连续记账时反而看不清整体
+            item {
+                GlassPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    visibleGroups.forEachIndexed { index, group ->
+                        DayHeader(group = group, amountsHidden = amountsHidden)
+                        group.entries.forEach { entry ->
+                            EntryRow(
+                                entry = entry,
+                                amountsHidden = amountsHidden,
+                                onEntryClick = onEntryClick,
+                                onDeleteClick = { pendingDelete = it }
+                            )
+                            if (entry != group.entries.last()) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 60.dp, end = 16.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f)
+                                )
+                            }
+                        }
+                        if (index != visibleGroups.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -222,23 +243,59 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BudgetWarningCard(budgetText: String) {
-    GlassPanel(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.20f),
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        Text(
-            text = "本月支出已超过预算 ¥$budgetText",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error
+private fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit
+) {
+    TextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp)),
+        placeholder = { Text("搜索分类 / 备注 / 金额") },
+        singleLine = true,
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        // 有输入才给清除按钮，空的时候不占视觉
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Filled.Clear,
+                        contentDescription = "清除搜索",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(18.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.50f),
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent
         )
-    }
+    )
 }
+
 @Composable
 private fun MonthExpenseCard(
     monthExpenseText: String,
+    budgetText: String,
+    budgetUsedFraction: Float?,
+    isOverBudget: Boolean,
+    daysLeftInMonth: Int,
     amountsHidden: Boolean,
     onToggleAmounts: () -> Unit,
     modifier: Modifier = Modifier
@@ -253,84 +310,124 @@ private fun MonthExpenseCard(
         contentColor = Color.White,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp)
     ) {
-        Text(
-            text = "本月支出",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.72f)
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "本月支出",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.72f),
+                modifier = Modifier.weight(1f)
+            )
+            // 隐藏状态用一个小字提示，比在金额下面写一整行更安静
+            Text(
+                text = if (amountsHidden) "点一下显示" else "点一下隐藏",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.55f)
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        HeroMoneyText(
             text = if (amountsHidden) "¥ ****" else "¥ $monthExpenseText",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
             color = Color.White
         )
-        Spacer(Modifier.height(6.dp))
+
+        if (budgetUsedFraction != null) {
+            Spacer(Modifier.height(14.dp))
+            BudgetProgress(
+                usedFraction = budgetUsedFraction,
+                budgetText = budgetText,
+                isOverBudget = isOverBudget,
+                daysLeftInMonth = daysLeftInMonth,
+                amountsHidden = amountsHidden
+            )
+        }
+    }
+}
+
+/**
+ * 预算进度条。
+ *
+ * 以前超支只是一张单独的红卡片，没超支时预算完全不可见——用户没法判断
+ * 「这个月还剩多少」。进度条把两件事合成一个视觉：已经用掉多少、还剩几天。
+ */
+@Composable
+private fun BudgetProgress(
+    usedFraction: Float,
+    budgetText: String,
+    isOverBudget: Boolean,
+    daysLeftInMonth: Int,
+    amountsHidden: Boolean
+) {
+    val track = Color.White.copy(alpha = 0.22f)
+    val fill = if (isOverBudget) AppColors.ClayDark else Color.White.copy(alpha = 0.92f)
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = if (amountsHidden) "本月支出合计 · 点击显示" else "本月支出合计 · 点击隐藏",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.65f)
+            text = if (amountsHidden) "预算 ¥ ****" else "预算 ¥$budgetText",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.78f),
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = when {
+                isOverBudget -> "已超支"
+                daysLeftInMonth > 0 -> "还剩 $daysLeftInMonth 天"
+                else -> "本月最后一天"
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isOverBudget) AppColors.ClayDark else Color.White.copy(alpha = 0.78f)
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(CircleShape)
+            .background(track)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(usedFraction)
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(fill)
         )
     }
 }
 
+/** 一天的分组头：左侧日期，右侧当天收支小计。 */
 @Composable
-private fun DaySection(
-    group: DayGroup,
-    onEntryClick: (UiEntry) -> Unit,
-    onDeleteClick: (UiEntry) -> Unit,
-    amountsHidden: Boolean
-) {
-    GlassPanel(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        contentPadding = PaddingValues(vertical = 4.dp)
+private fun DayHeader(group: DayGroup, amountsHidden: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = group.dateTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    if (group.dateSubtitle.isNotBlank()) {
-                        Text(
-                            text = group.dateSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    // 金额隐藏时每日小计也要一起遮住：它是当天流水之和，
-                    // 比单笔更容易暴露，只遮「本月支出」等于没遮
-                    text = if (amountsHidden) "¥ ****" else dayTotalText(group.entries),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = group.dateTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
                 )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-            group.entries.forEach { entry ->
-                EntryRow(
-                    entry = entry,
-                    onEntryClick = onEntryClick,
-                    onDeleteClick = onDeleteClick,
-                    amountsHidden = amountsHidden
-                )
-                if (entry != group.entries.last()) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                if (group.dateSubtitle.isNotBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = group.dateSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+        }
+        MoneyText(
+            // 金额隐藏时每日小计也要一起遮住：它是当天流水之和，
+            // 比单笔更容易暴露，只遮「本月支出」等于没遮
+            text = if (amountsHidden) "¥ ****" else dayTotalText(group.entries),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -365,19 +462,19 @@ private fun EntryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = !isAdjustment) { onEntryClick(entry) }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(34.dp)
                 .background(color = typeColor.copy(alpha = 0.14f), shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = emoji, style = MaterialTheme.typography.bodyLarge)
+            Text(text = emoji, style = MaterialTheme.typography.bodyMedium)
         }
 
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -401,7 +498,9 @@ private fun EntryRow(
             }
         }
 
-        Text(
+        Spacer(Modifier.width(8.dp))
+
+        MoneyText(
             text = if (amountsHidden) "¥ ****" else when {
                 isExpense -> "-¥${entry.amountText}"
                 entry.type == RecordType.INCOME -> "+¥${entry.amountText}"
@@ -415,22 +514,20 @@ private fun EntryRow(
                 isExpense -> MaterialTheme.colorScheme.onSurface
                 entry.type == RecordType.INCOME -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            textAlign = TextAlign.End
+            }
         )
-
-        Spacer(Modifier.width(4.dp))
 
         IconButton(onClick = { onDeleteClick(entry) }) {
             Icon(
                 imageVector = Icons.Filled.Delete,
                 // 隐藏金额时读屏也不能把金额念出来
                 contentDescription = if (amountsHidden) {
-                    "删除 ${title}"
+                    "删除 $title"
                 } else {
-                    "删除 ${title} ${entry.amountText}"
+                    "删除 $title ${entry.amountText}"
                 },
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
         }
     }
@@ -480,8 +577,10 @@ private fun HomeScreenPreview() {
     AppTheme {
         HomeScreen(
             monthExpenseText = "3,286.00",
+            budgetText = "5,000.00",
+            budgetUsedFraction = 0.66f,
             isOverBudget = false,
-            budgetText = "0.00",
+            daysLeftInMonth = 12,
             dayGroups = previewDayGroups,
             onEntryClick = {},
             onDeleteEntry = {},

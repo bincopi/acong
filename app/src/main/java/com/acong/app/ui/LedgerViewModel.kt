@@ -60,6 +60,10 @@ data class LedgerUiState(
     val budgetCents: Long = 0L,
     val budgetText: String = "未设置",
     val isOverBudget: Boolean = false,
+    /** 本月预算已用比例 0f..1f，进度条用；没设预算时为 null */
+    val budgetUsedFraction: Float? = null,
+    /** 本月已经过去的天数，用于「还剩 N 天」这类提示 */
+    val daysLeftInMonth: Int = 0,
     val statsYear: Int = YearMonth.now().year,
     val statsMonthValue: Int = YearMonth.now().monthValue,
     val statsMonthLabel: String = "${YearMonth.now().year}年${YearMonth.now().monthValue}月",
@@ -608,6 +612,12 @@ class LedgerViewModel(
             budgetCents = budgetCents,
             budgetText = if (budgetCents > 0L) formatCents(budgetCents) else "未设置",
             isOverBudget = budgetCents > 0L && currentMonthExpenseTotal > budgetCents,
+            budgetUsedFraction = if (budgetCents > 0L) {
+                (currentMonthExpenseTotal.toFloat() / budgetCents.toFloat()).coerceIn(0f, 1f)
+            } else {
+                null
+            },
+            daysLeftInMonth = currentMonth.lengthOfMonth() - LocalDate.now().dayOfMonth,
             statsYear = month.year,
             statsMonthValue = month.monthValue,
             statsMonthLabel = "${month.year}年${month.monthValue}月",

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,17 +19,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -37,9 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.acong.app.ui.theme.GlassPanel
 import com.acong.app.ui.model.CategoryStat
 import com.acong.app.ui.theme.AppTheme
+import com.acong.app.ui.theme.GlassPanel
+import com.acong.app.ui.theme.MoneyText
 import kotlin.math.min
 
 @Composable
@@ -49,7 +52,6 @@ fun StatsScreen(
     incomeTotalText: String,
     expenseStats: List<CategoryStat>,
     incomeStats: List<CategoryStat>,
-    balanceText: String,
     dailyAverageText: String,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -57,263 +59,165 @@ fun StatsScreen(
     onToggleAmounts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            GlassPanel(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = onPreviousMonth) {
-                        Text("‹", style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = monthLabel,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    TextButton(onClick = onNextMonth) {
-                        Text("›", style = MaterialTheme.typography.headlineSmall)
-                    }
-                }
-            }
+            MonthHeader(
+                monthLabel = monthLabel,
+                onPreviousMonth = onPreviousMonth,
+                onNextMonth = onNextMonth
+            )
         }
 
         item {
-            MonthOverviewCard(
+            MonthSummaryCard(
                 expenseTotalText = expenseTotalText,
-                incomeTotalText = incomeTotalText
+                incomeTotalText = incomeTotalText,
+                dailyAverageText = dailyAverageText,
+                amountsHidden = amountsHidden,
+                onToggleAmounts = onToggleAmounts
             )
         }
 
         item {
-            BalanceSection(
-                balanceText = balanceText,
-                showAmount = !amountsHidden,
-                onToggleShow = onToggleAmounts
+            CategorySection(
+                title = "支出分类",
+                emptyHint = "本月还没有支出记录",
+                stats = expenseStats,
+                amountsHidden = amountsHidden
             )
         }
 
         item {
-            DailySummaryCard(
-                expenseTotalText = expenseTotalText,
-                dailyAverageText = dailyAverageText
+            CategorySection(
+                title = "收入分类",
+                emptyHint = "本月还没有收入记录",
+                stats = incomeStats,
+                amountsHidden = amountsHidden
             )
-        }
-
-        item {
-            Text(
-                text = "支出分类",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        item {
-            if (expenseStats.isEmpty()) {
-                EmptyStatsHint("本月还没有支出记录")
-            } else {
-                CategoryPieCard(expenseStats)
-            }
-        }
-
-        item {
-            Text(
-                text = "收入分类",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        item {
-            if (incomeStats.isEmpty()) {
-                EmptyStatsHint("本月还没有收入记录")
-            } else {
-                CategoryPieCard(incomeStats)
-            }
         }
     }
 }
 
+/**
+ * 月份切换：以前左右是两个 textButton 套「‹」「›」字符，点击区域和视觉都不稳；
+ * 现在换成图标按钮 + 居中的月份文字，整行 44dp 高，满足触控最小尺寸。
+ */
 @Composable
-private fun EmptyStatsHint(text: String) {
-    GlassPanel(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        contentPadding = PaddingValues(24.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
-private fun DailySummaryCard(
-    expenseTotalText: String,
-    dailyAverageText: String
-) {
-    val avg = dailyAverageText.toDoubleOrNull() ?: 0.0
-    val hasExpense = expenseTotalText != "0.00"
-    val message = when {
-        !hasExpense -> "这个月还没花钱，继续保持！"
-        avg >= 100.0 -> "你每天都要用 ¥$dailyAverageText，太浪费了吧！"
-        avg > 0.0 -> "你每天大约花 ¥$dailyAverageText，要省着点哦。"
-        else -> "你每天大约花 ¥$dailyAverageText，省得惊人！"
-    }
-
-    GlassPanel(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f),
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        Text(
-            text = "日均支出（按已过天数）",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-private fun BalanceSection(
-    balanceText: String,
-    showAmount: Boolean,
-    onToggleShow: () -> Unit
-) {
-    GlassPanel(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
-        contentPadding = PaddingValues(18.dp)
-    ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleShow() }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "结余",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = if (showAmount) "点击隐藏" else "点击显示",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-            )
-
-            BalanceRow(
-                label = "全部账户",
-                amountText = if (showAmount) "¥ $balanceText" else "¥ ****",
-                amountColor = MaterialTheme.colorScheme.onSurface
-            )
-    }
-}
-
-@Composable
-private fun BalanceRow(
-    label: String,
-    amountText: String,
-    amountColor: Color = Color.Unspecified
+private fun MonthHeader(
+    monthLabel: String,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        IconButton(onClick = onPreviousMonth) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = "上个月",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            text = monthLabel,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f)
         )
-        Text(
-            text = amountText,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = amountColor
-        )
+        IconButton(onClick = onNextMonth) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "下个月",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
+/**
+ * 月度三数：支出 / 收入 / 日均。
+ *
+ * 「结余 / 全部账户」整块去掉了——账户页已经有合计余额，
+ * 统计页放同一份数据只是让页面更长。这里专注本月的流量。
+ */
 @Composable
-private fun MonthOverviewCard(
+private fun MonthSummaryCard(
     expenseTotalText: String,
     incomeTotalText: String,
-    modifier: Modifier = Modifier
+    dailyAverageText: String,
+    amountsHidden: Boolean,
+    onToggleAmounts: () -> Unit
 ) {
     GlassPanel(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        contentPadding = PaddingValues(vertical = 18.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggleAmounts() },
+        shape = RoundedCornerShape(26.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            OverviewItem(
+            SummaryMetric(
                 label = "支出",
-                amount = "¥ $expenseTotalText",
-                color = MaterialTheme.colorScheme.error
+                value = if (amountsHidden) "¥ ****" else "¥$expenseTotalText",
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
             )
-            OverviewItem(
+            MetricDivider()
+            SummaryMetric(
                 label = "收入",
-                amount = "¥ $incomeTotalText",
-                color = MaterialTheme.colorScheme.primary
+                value = if (amountsHidden) "¥ ****" else "¥$incomeTotalText",
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
+            )
+            MetricDivider()
+            SummaryMetric(
+                label = "日均",
+                value = if (amountsHidden) "¥ ****" else "¥$dailyAverageText",
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 @Composable
-private fun OverviewItem(
+private fun MetricDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(34.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+    )
+}
+
+@Composable
+private fun SummaryMetric(
     label: String,
-    amount: String,
-    color: Color
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = amount,
+        Spacer(Modifier.height(6.dp))
+        MoneyText(
+            text = value,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = color
@@ -322,91 +226,189 @@ private fun OverviewItem(
 }
 
 @Composable
-private fun CategoryPieCard(stats: List<CategoryStat>) {
-    GlassPanel(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PieChart(stats = stats)
+private fun CategorySection(
+    title: String,
+    emptyHint: String,
+    stats: List<CategoryStat>,
+    amountsHidden: Boolean
+) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+        )
+        if (stats.isEmpty()) {
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = PaddingValues(24.dp)
+            ) {
+                Text(
+                    text = emptyHint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        } else {
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 环形图 + 中心最大的那块，一眼能看出主力分类
+                    DonutChart(
+                        stats = stats,
+                        amountsHidden = amountsHidden,
+                        modifier = Modifier.size(132.dp)
+                    )
+                    Spacer(Modifier.width(18.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val top = stats.first()
+                        Text(
+                            text = top.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        MoneyText(
+                            // amountText 自带 ¥，这里不要再加前缀
+                            text = if (amountsHidden) "¥ ****" else top.amountText,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = pieColors[0]
+                        )
+                        Text(
+                            text = "占本月${if (title.startsWith("支出")) "支出" else "收入"}的 ${top.percent}%",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                Spacer(Modifier.height(6.dp))
+
+                stats.forEachIndexed { index, stat ->
+                    CategoryLegendRow(
+                        color = pieColors[index % pieColors.size],
+                        stat = stat,
+                        amountsHidden = amountsHidden
+                    )
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        stats.forEachIndexed { index, stat ->
-            PieLegendRow(
-                color = pieColors[index % pieColors.size],
-                stat = stat
+    }
+}
+
+/** 环形图：比实心饼图留白更多，中间的空间给正文用。 */
+@Composable
+private fun DonutChart(
+    stats: List<CategoryStat>,
+    amountsHidden: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val totalPercent = stats.firstOrNull()?.percent ?: 0
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 22.dp.toPx()
+            val diameter = min(size.width, size.height) - stroke
+            val topLeft = Offset(
+                (size.width - diameter) / 2f,
+                (size.height - diameter) / 2f
+            )
+            val arcSize = Size(diameter, diameter)
+            var startAngle = -90f
+
+            stats.forEachIndexed { index, stat ->
+                // 最后一块用剩余角度补齐，避免四舍五入在饼图上留下缺口
+                val sweep = if (index == stats.lastIndex) {
+                    360f - (startAngle + 90f)
+                } else {
+                    stat.fraction * 360f
+                }
+                if (sweep > 0f) {
+                    drawArc(
+                        color = pieColors[index % pieColors.size],
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = stroke)
+                    )
+                }
+                startAngle += sweep
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            MoneyText(
+                text = if (amountsHidden) "****" else "$totalPercent%",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "最大项",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
 @Composable
-private fun PieChart(stats: List<CategoryStat>) {
-    if (stats.isEmpty()) return
-    Canvas(
-        modifier = Modifier.size(180.dp)
-    ) {
-        val stroke = 42.dp.toPx()
-        val diameter = min(size.width, size.height) - stroke
-        val topLeft = Offset(
-            (size.width - diameter) / 2f,
-            (size.height - diameter) / 2f
-        )
-        val arcSize = Size(diameter, diameter)
-        var startAngle = -90f
-
-        stats.forEachIndexed { index, stat ->
-            // 最后一块用剩余角度补齐，避免四舍五入在饼图上留下缺口
-            val sweep = if (index == stats.lastIndex) {
-                360f - (startAngle + 90f)
-            } else {
-                stat.fraction * 360f
-            }
-            if (sweep > 0f) {
-                drawArc(
-                    color = pieColors[index % pieColors.size],
-                    startAngle = startAngle,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = stroke)
-                )
-            }
-            startAngle += sweep
-        }
-    }
-}
-
-@Composable
-private fun PieLegendRow(color: Color, stat: CategoryStat) {
+private fun CategoryLegendRow(
+    color: Color,
+    stat: CategoryStat,
+    amountsHidden: Boolean
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(9.dp)
                 .background(color = color, shape = CircleShape)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = stat.name,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f)
         )
-        Text(
-            text = stat.amountText,
+        // 用一条细比例条代替纯百分比：不读数字也能比出大小
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(stat.fraction.coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(color)
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        MoneyText(
+            text = if (amountsHidden) "¥ ****" else stat.amountText,
             style = MaterialTheme.typography.bodyMedium
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "${stat.percent}%",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -427,13 +429,16 @@ private val pieColors = listOf(
 private fun StatsScreenPreview() {
     AppTheme {
         StatsScreen(
-            monthLabel = "2026年9月",
-            expenseTotalText = "0.00",
+            monthLabel = "2026年11月",
+            expenseTotalText = "3286.00",
             incomeTotalText = "0.00",
-            expenseStats = emptyList(),
+            expenseStats = listOf(
+                CategoryStat("餐饮", "1380.00", 0.42f, 42),
+                CategoryStat("购物", "854.00", 0.26f, 26),
+                CategoryStat("交通", "460.00", 0.14f, 14)
+            ),
             incomeStats = emptyList(),
-            balanceText = "0.00",
-            dailyAverageText = "0.00",
+            dailyAverageText = "109.00",
             onPreviousMonth = {},
             onNextMonth = {},
             amountsHidden = false,

@@ -22,16 +22,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.acong.app.data.AccountType
 import com.acong.app.ui.model.AccountUiItem
-import com.acong.app.ui.theme.AppColors
 import com.acong.app.ui.theme.AppTheme
 import com.acong.app.ui.theme.GlassPanel
+import com.acong.app.ui.theme.HeroMoneyText
+import com.acong.app.ui.theme.MoneyText
 
 /**
  * 账户页：合计余额 + 各账户余额 + 账户相关操作。
@@ -57,19 +57,11 @@ fun AccountsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            TotalBalanceCard(
+            TotalBalanceHeader(
                 totalBalanceText = totalBalanceText,
                 accountCount = accounts.size,
                 amountsHidden = amountsHidden,
                 onToggleAmounts = onToggleAmounts
-            )
-        }
-
-        item {
-            Text(
-                text = "账户",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -157,46 +149,48 @@ fun AccountsScreen(
     }
 }
 
+/**
+ * 合计余额做成页头，而不是第二张和首页一样的深绿大卡。
+ *
+ * 两张卡长得一样时，切 tab 会有瞬间的错位感，而且「合计余额」本该是
+ * 这一页的标题，不是另一块需要单独读的卡片。
+ */
 @Composable
-private fun TotalBalanceCard(
+private fun TotalBalanceHeader(
     totalBalanceText: String,
     accountCount: Int,
     amountsHidden: Boolean,
     onToggleAmounts: () -> Unit
 ) {
-    GlassPanel(
-        // 整卡可点：只挂在金额文字上时点击区域太小
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onToggleAmounts() },
-        shape = RoundedCornerShape(30.dp),
-        tint = AppColors.Leaf,
-        tintEnd = AppColors.LeafJade,
-        strongTint = true,
-        contentColor = Color.White,
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp)
+            .clickable { onToggleAmounts() }
+            .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
-        Text(
-            text = "合计余额",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.72f)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "合计余额",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "$accountCount 个账户",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(Modifier.height(6.dp))
-        Text(
+        HeroMoneyText(
             text = if (amountsHidden) "¥ ****" else "¥ $totalBalanceText",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
+            color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = buildString {
-                append("$accountCount 个账户")
-                append(" · ")
-                append(if (amountsHidden) "点击显示" else "点击隐藏")
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.65f)
+            text = if (amountsHidden) "点一下显示金额" else "点一下隐藏金额",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
         )
     }
 }
@@ -246,7 +240,7 @@ private fun AccountRow(
             )
         }
 
-        Text(
+        MoneyText(
             text = if (amountsHidden) "¥ ****" else "¥ ${account.balanceText}",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
