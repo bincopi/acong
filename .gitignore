@@ -9,3 +9,7 @@
 .externalNativeBuild
 .cxx
 .kotlin/
+
+# 根目录下的截图是调试时随手截的真机画面，可能带真实账目，不要进仓库。
+# docs/screenshots/ 里的是脱敏后的测试数据，不受影响。
+/*.png
